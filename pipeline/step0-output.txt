@@ -1,0 +1,84 @@
+=== 1. bytes and hash ===
+file            quran-uthmani.json  1546968 bytes
+sha256 (used)   572be0ab4af19599b34bfc55bc558f21fd90ba95483e8962da6e78041c9cf610
+sha256 (pinned) 572be0ab4af19599b34bfc55bc558f21fd90ba95483e8962da6e78041c9cf610  match=True
+upstream txt-2  adaebb377c60eba1bab6ef652959c7a0b4ccb4d0ca42145945c14ecdbeb4b761  (declared by the mirror, not fetched)
+tanzil.net      unreachable from this host on 2026-12-07 (TCP timeout); bytes came from the mirror
+chapters        114, verses 6236
+copyright       1 distinct notice(s) in the file, verbatim
+distractor file mutashabiha_data.json  164295 bytes
+  sha256        cc8b33473db519c007cd26ce1d319b65e414cc6761a449696992be44fca50c97
+
+=== 2. tokens ===
+space-split tokens, all verses  77881
+round-trip ' '.join(tokens) == source text for every verse: True
+verses with 1 token 2, 2 161, <4 553
+
+=== 3. twenty candidate split points ===
+abs  ayah      n  p  split  fragment -> continuation
+    4 1:4        3  0  none  (too short to split)
+  315 3:22      11  0      5  أُو۟لَٰٓئِكَ ٱلَّذِينَ حَبِطَتْ أَعْمَٰلُهُمْ فِى -> ٱلدُّنْيَا وَٱلْـَٔاخِرَةِ وَمَا لَهُم مِّن نَّٰصِرِينَ
+  626 4:133     12  0      6  إِن يَشَأْ يُذْهِبْكُمْ أَيُّهَا ٱلنَّاسُ وَيَأْتِ -> بِـَٔاخَرِينَ وَكَانَ ٱللَّهُ عَلَىٰ ذَٰلِكَ قَدِيرًا
+  937 6:148     37  0     18  سَيَقُولُ ٱلَّذِينَ أَشْرَكُوا۟ لَوْ شَآءَ ٱللَّهُ مَآ أَشْرَكْنَا وَلَآ ءَابَآؤُنَا وَلَا حَرَّمْنَا مِن شَىْءٍ كَذَٰلِكَ كَذَّبَ ٱلَّذِينَ مِن -> قَبْلِهِمْ حَتَّىٰ ذَاقُوا۟ بَأْسَنَا قُلْ هَلْ عِندَكُم مِّنْ عِلْمٍ فَتُخْرِجُوهُ لَنَآ إِن تَتَّبِعُونَ إِلَّا ٱلظَّنَّ وَإِنْ أَنتُمْ إِلَّا تَخْرُصُونَ
+ 1248 9:13      20  0     10  أَلَا تُقَٰتِلُونَ قَوْمًا نَّكَثُوٓا۟ أَيْمَٰنَهُمْ وَهَمُّوا۟ بِإِخْرَاجِ ٱلرَّسُولِ وَهُم بَدَءُوكُمْ -> أَوَّلَ مَرَّةٍ أَتَخْشَوْنَهُمْ فَٱللَّهُ أَحَقُّ أَن تَخْشَوْهُ إِن كُنتُم مُّؤْمِنِينَ
+ 1559 11:86      11  0      5  بَقِيَّتُ ٱللَّهِ خَيْرٌ لَّكُمْ إِن -> كُنتُم مُّؤْمِنِينَ وَمَآ أَنَا۠ عَلَيْكُم بِحَفِيظٍ
+ 1870 15:68       6  0      3  قَالَ إِنَّ هَٰٓؤُلَآءِ -> ضَيْفِى فَلَا تَفْضَحُونِ
+ 2181 18:41       8  0      4  أَوْ يُصْبِحَ مَآؤُهَا غَوْرًا -> فَلَن تَسْتَطِيعَ لَهُۥ طَلَبًا
+ 2492 21:9        8  0      4  ثُمَّ صَدَقْنَٰهُمُ ٱلْوَعْدَ فَأَنجَيْنَٰهُمْ -> وَمَن نَّشَآءُ وَأَهْلَكْنَا ٱلْمُسْرِفِينَ
+ 2803 24:12      12  0      6  لَّوْلَآ إِذْ سَمِعْتُمُوهُ ظَنَّ ٱلْمُؤْمِنُونَ وَٱلْمُؤْمِنَٰتُ -> بِأَنفُسِهِمْ خَيْرًا وَقَالُوا۟ هَٰذَآ إِفْكٌ مُّبِينٌ
+ 3114 26:182      3  0  none  (too short to split)
+ 3425 30:16      11  0      5  وَأَمَّا ٱلَّذِينَ كَفَرُوا۟ وَكَذَّبُوا۟ بِـَٔايَٰتِنَا -> وَلِقَآئِ ٱلْـَٔاخِرَةِ فَأُو۟لَٰٓئِكَ فِى ٱلْعَذَابِ مُحْضَرُونَ
+ 3736 36:31      11  0      5  أَلَمْ يَرَوْا۟ كَمْ أَهْلَكْنَا قَبْلَهُم -> مِّنَ ٱلْقُرُونِ أَنَّهُمْ إِلَيْهِمْ لَا يَرْجِعُونَ
+ 4047 38:77       5  0      2  قَالَ فَٱخْرُجْ -> مِنْهَا فَإِنَّكَ رَجِيمٌ
+ 4358 43:33      17  0      8  وَلَوْلَآ أَن يَكُونَ ٱلنَّاسُ أُمَّةً وَٰحِدَةً لَّجَعَلْنَا لِمَن -> يَكْفُرُ بِٱلرَّحْمَٰنِ لِبُيُوتِهِمْ سُقُفًا مِّن فِضَّةٍ وَمَعَارِجَ عَلَيْهَا يَظْهَرُونَ
+ 4669 50:39      12  0      6  فَٱصْبِرْ عَلَىٰ مَا يَقُولُونَ وَسَبِّحْ بِحَمْدِ -> رَبِّكَ قَبْلَ طُلُوعِ ٱلشَّمْسِ وَقَبْلَ ٱلْغُرُوبِ
+ 4980 56:1        7  4  none  (too short to split)
+ 5291 68:20       2  0  none  (too short to split)
+ 5602 76:11       8  0      4  فَوَقَىٰهُمُ ٱللَّهُ شَرَّ ذَٰلِكَ -> ٱلْيَوْمِ وَلَقَّىٰهُمْ نَضْرَةً وَسُرُورًا
+ 5913 85:4        3  0  none  (too short to split)
+
+=== 4. basmalah detector (structural, no literal) ===
+anchor from 1:1 base skeleton: ['بسم', 'الله', 'الرحمن', 'الرحيم']
+verse 1 starts with the basmalah: 112 surahs (expect 112), missing [9]
+  1:1  prefix=0  token0='بِسْمِ'  [U+0628 U+0650 U+0633 U+0652 U+0645 U+0650]  skeleton='بسم'
+  2:1  prefix=4  token0='بِسْمِ'  [U+0628 U+0650 U+0633 U+0652 U+0645 U+0650]  skeleton='بسم'
+  9:1  prefix=0  token0='بَرَآءَةٌ'  [U+0628 U+064E U+0631 U+064E U+0627 U+0653 U+0621 U+064E U+0629 U+064C]  skeleton='براءة'
+  95:1  prefix=4  token0='بِّسْمِ'  [U+0628 U+0651 U+0650 U+0633 U+0652 U+0645 U+0650]  skeleton='بسم'
+  97:1  prefix=4  token0='بِّسْمِ'  [U+0628 U+0651 U+0650 U+0633 U+0652 U+0645 U+0650]  skeleton='بسم'
+  spelling variants: shadda on token0 of 95/97 only -> True and identical to each other
+
+=== 5. normalisation actually observed ===
+verses not in NFC          5782 of 6236 (92.7%)
+recorded form              'mixed'  (a fact about the file, never a step applied)
+1:1 raw codepoints         U+0628 U+0650 U+0633 U+0652
+1:1 NFC codepoints         U+0628 U+0650 U+0633 U+0652
+
+=== 6. distractor source shape ===
+juz keys                   30 (1..30)
+entries                    1348  (documented 1,348)
+entry keys                 ['ctx', 'muts', 'src']
+src.ayah types             {'int': 1305, 'list': 43}
+muts[].ayah types          {'int': 2404, 'list': 52}   <-- documented as int only; 52 are [N,M] ranges
+muts per entry             1..10
+absolute ayah range        9..6200  distinct 1555
+outside 1..6236            []
+resolved pairs (symmetric) 2720, ayat with at least one relative 1555
+
+=== 7. five absolute ayah numbers resolved against the text ===
+  abs     9 -> 2:2  ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ
+  abs  1162 -> 8:2  إِنَّمَا ٱلْمُؤْمِنُونَ ٱلَّذِينَ إِذَا ذُكِرَ ٱللَّهُ وَجِلَتْ قُلُوبُهُمْ
+  abs  3161 -> 27:2  هُدًى وَبُشْرَىٰ لِلْمُؤْمِنِينَ
+  abs  3472 -> 31:3  هُدًى وَرَحْمَةً لِّلْمُحْسِنِينَ
+  abs  6236 -> 114:6  مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ
+
+=== verdict ===
+  [GO ] hash reproduces the M0-3 record
+  [GO ] 114 / 6,236
+  [GO ] token concatenation reproduces every verse
+  [GO ] basmalah detected in 112 surahs
+  [GO ] basmalah missing only where it should be (9)
+  [GO ] distractor list has 1,348 entries
+  [GO ] absolute numbers inside 1..6,236
+  [GO ] every absolute number resolves to a surah:ayah
+
+30 juz partition covers 6236 verses; juz30 = 564 verses across surahs 78-114

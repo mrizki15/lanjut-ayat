@@ -1,0 +1,68 @@
+source      sha256 572be0ab4af19599b34bfc55bc558f21fd90ba95483e8962da6e78041c9cf610  (1546968 bytes)
+            normalisation observed: mixed (5782/6236 verses are not NFC)
+distractors cc8b33473db519c0  CC0  1348 entries -> 2720 pairs
+dataset     d-c9a76b604c21d3e6
+ayat        6236 total, 5631 eligible, 605 too short to split
+items       5631 generated, 3923 enabled, 1708 disabled
+gates       distractor_count=23, length_chars=362, similarity=1471, pause_mark=2
+
+| juz | generated | enabled | disabled |
+|---|---|---|---|
+| 1 | 144 | 97 | 47 |
+| 2 | 111 | 67 | 44 |
+| 3 | 125 | 76 | 49 |
+| 4 | 131 | 81 | 50 |
+| 5 | 123 | 86 | 37 |
+| 6 | 110 | 68 | 42 |
+| 7 | 149 | 97 | 52 |
+| 8 | 141 | 100 | 41 |
+| 9 | 157 | 102 | 55 |
+| 10 | 127 | 84 | 43 |
+| 11 | 151 | 98 | 53 |
+| 12 | 169 | 117 | 52 |
+| 13 | 154 | 100 | 54 |
+| 14 | 220 | 167 | 53 |
+| 15 | 184 | 119 | 65 |
+| 16 | 253 | 174 | 79 |
+| 17 | 190 | 141 | 49 |
+| 18 | 200 | 137 | 63 |
+| 19 | 301 | 232 | 69 |
+| 20 | 169 | 114 | 55 |
+| 21 | 173 | 119 | 54 |
+| 22 | 163 | 115 | 48 |
+| 23 | 319 | 243 | 76 |
+| 24 | 173 | 131 | 42 |
+| 25 | 232 | 169 | 63 |
+| 26 | 183 | 132 | 51 |
+| 27 | 312 | 209 | 103 |
+| 28 | 137 | 91 | 46 |
+| 29 | 317 | 227 | 90 |
+| 30 | 313 | 230 | 83 |
+
+| scope | generated | enabled | disabled | mutashabih | fallback | offered |
+|---|---|---|---|---|---|---|
+| `juz30` | 313 | 230 | 83 | 1 | 689 | yes |
+| `juz01_05` | 634 | 407 | 227 | 36 | 1185 | yes |
+| `juz06_15` | 1562 | 1052 | 510 | 114 | 3042 | yes |
+| `juz16_29` | 3122 | 2234 | 888 | 160 | 6542 | yes |
+| `all` | 5631 | 3923 | 1708 | 311 | 11458 | yes |
+
+| gate rule | items disabled |
+|---|---|
+| `distractor_count` | 23 |
+| `length_words` | 0 |
+| `length_chars` | 362 |
+| `similarity` | 1471 |
+| `pause_mark` | 2 |
+| `split_position` | 0 |
+| `single_answer` | 0 |
+
+index       2316 bytes (ceiling 4096)
+  juz30         149897 b  gzip    20476 b  enabled 230
+  juz01_05      623052 b  gzip   102894 b  enabled 407
+  juz06_15     1366041 b  gzip   215523 b  enabled 1052
+  juz16_29     2171940 b  gzip   322682 b  enabled 2234
+  all          4307828 b  gzip   656771 b  enabled 3923
+
+audit       100 items -> audit/audit-100.md
+verified    5631 items across 5 shards — byte-exact, provenance, gates

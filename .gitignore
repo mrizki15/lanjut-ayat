@@ -1,0 +1,9 @@
+# build output — the build is the artifact, not these bytes
+/items/
+/audit/
+
+# pipeline scratch
+__pycache__/
+*.pyc
+
+.DS_Store
