@@ -1,0 +1,6 @@
+# derived from items/ by tools/build_data.py — the build is the artifact
+/data/
+# staging for the Pages upload, built by tools/deploy.sh
+/dist/
+# wrangler's local state, created by the first deploy
+/.wrangler/

@@ -7,3 +7,6 @@ __pycache__/
 *.pyc
 
 .DS_Store
+
+# wrangler's local state, created by the first deploy
+/.wrangler/
