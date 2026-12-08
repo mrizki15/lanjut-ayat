@@ -14,8 +14,10 @@ revealed with its surah and ayah number. Free, no account, installable, works of
   break, and it lives in `localStorage`, not on a server.
 - **Distractors that are real ayah tails** from the same scope with the same word
   count, so the question cannot be answered on shape alone.
-- **No backend.** Static files on Cloudflare Pages; no database, no login, no
-  analytics service, no third-party runtime dependency.
+- **No backend.** Static files on Cloudflare Pages; no database, no login. The one
+  third-party script is Cloudflare's cookie-free analytics beacon — no cookies, no
+  consent banner, nothing in `localStorage`, `sessionStorage` or the cookie jar after
+  a load. `docs/runbooks/go-live.md` §2 states what it does and does not count.
 
 ## Repository layout
 
