@@ -10,3 +10,10 @@ __pycache__/
 
 # wrangler's local state, created by the first deploy
 /.wrangler/
+
+# staged upload from app/tools/deploy.sh — README says it is ignored, so ignore it
+dist/
+
+# environment files carry the deploy token; one must never reach a public repo
+.env
+.env.*
