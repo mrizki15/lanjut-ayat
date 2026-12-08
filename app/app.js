@@ -7,6 +7,12 @@ const { idOf, byId, seededOrder, selectIndex, advanceStreak, dayNumber } = windo
 
 const KEY = { pin: 'sambung.pin', streak: 'sambung.streak', answer: 'sambung.answer' };
 
+// The report queue and the suggestion inbox are one human, so they are one
+// address: two literals drift the day he changes it. Bump APP_VERSION on a
+// release — it is what tells a suggestion apart from a bug report in the inbox.
+const CONTACT = 'mochamadrizki2000@gmail.com';
+const APP_VERSION = '1.0.0';
+
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: streak is best-effort */ } },
@@ -44,7 +50,27 @@ function reportHref(item, choice) {
     '',
     'Masalah: ',
   ].join('\n');
-  return `mailto:?subject=${encodeURIComponent(`Laporan soal Lanjut Ayat ${idOf(item)}`)}&body=${encodeURIComponent(body)}`;
+  return `mailto:${CONTACT}?subject=${encodeURIComponent(`Laporan soal Lanjut Ayat ${idOf(item)}`)}&body=${encodeURIComponent(body)}`;
+}
+
+function suggestHref(scope) {
+  const body = [
+    'Tulis di sini: apa yang bikin Lanjut Ayat lebih berguna untuk hafalanmu?',
+    '',
+    '—',
+    `Versi aplikasi: ${APP_VERSION}`,
+    `Skope: ${scope}`,
+  ].join('\n');
+  return `mailto:${CONTACT}?subject=${encodeURIComponent(`Saran Lanjut Ayat ${APP_VERSION}`)}&body=${encodeURIComponent(body)}`;
+}
+
+// The id rides in the link text as well as the body, so a report can be matched
+// to a dataset entry from a screenshot without the user being asked anything.
+function setReport(item, choice) {
+  const a = el('report');
+  a.href = reportHref(item, choice);
+  a.textContent = `Laporkan soal ${idOf(item)}`;
+  show(a, true);
 }
 
 function renderStreak(count, reset) {
@@ -235,8 +261,7 @@ function answer(item, chosenText, scopeLabel) {
   // beside the result, and on the question state they cost the options a line.
   for (const n of document.querySelectorAll('.foot .note')) show(n, true);
   renderStreak(streak.count, streak.reset);
-  el('report').href = reportHref(item, chosenText);
-  show(el('report'), true);
+  setReport(item, chosenText);
 }
 
 function answerLine(text, ref, cls) {
@@ -275,8 +300,7 @@ function renderQuestion(item, fragment, scopeLabel) {
     list.append(li);
   }
   show(el('answers'), true);
-  el('report').href = reportHref(item, '');
-  show(el('report'), true);
+  setReport(item, '');
 }
 
 async function getJSON(url) {
@@ -287,6 +311,9 @@ async function getJSON(url) {
 
 async function boot() {
   const params = new URLSearchParams(location.search);
+  // Wired before the fetch so the entry still works when the data cannot load;
+  // the scope is corrected below as soon as it is validated.
+  el('suggest').href = suggestHref('Juz 30');
   let index;
   try {
     index = await getJSON('data/index.json');
@@ -300,6 +327,7 @@ async function boot() {
 
   const scope = index.shards[params.get('scope')] ? params.get('scope') : index.precache[0];
   const scopeLabel = scope === 'juz30' ? 'Juz 30' : scope;
+  el('suggest').href = suggestHref(scopeLabel);
 
   let shard, frags;
   try {

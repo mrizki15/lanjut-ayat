@@ -171,7 +171,7 @@ html, body {
 .foot p { margin: 0; }
 .foot a { color: var(--fg); }
 .note { font-size: .78rem; color: var(--dim); line-height: 1.45; }
-#report { align-self: flex-start; font-size: .8rem; }
+#report, #suggest { align-self: flex-start; font-size: .8rem; }
 
 .loading { color: var(--dim); font-size: .85rem; margin: auto; }
 .error { color: var(--fg); font-size: .9rem; margin: auto; text-align: center; line-height: 1.5; }
