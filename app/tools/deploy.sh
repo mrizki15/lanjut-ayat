@@ -9,4 +9,4 @@ cd "$(dirname "$0")/.."
 python3 tools/build_data.py
 rm -rf dist
 rsync -a --exclude dist --exclude tools --exclude 'fonts/upstream' --exclude 'fonts/*.ttf' ./ dist/
-exec pnpm dlx wrangler@latest pages deploy dist --project-name sambung-ayat --commit-dirty=true "$@"
+exec pnpm dlx wrangler@latest pages deploy dist --project-name sambung-ayat --branch main --commit-dirty=true "$@"

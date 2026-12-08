@@ -172,6 +172,13 @@ async function boot() {
     // The question is pinned for the local date, so a dataset publish mid-day
     // cannot swap a half-answered question (dataset-contract §5).
     item = enabled.find((i) => idOf(i) === pinned.id) || null;
+    if (!item) {
+      // A publish dropped the pinned item. Say so and start the day over rather
+      // than silently serving someone else's question under the same date.
+      localStorage.removeItem(KEY.pin);
+      localStorage.removeItem(KEY.answer);
+      setNotice('<strong>Soal hari ini diperbarui.</strong> Data soal berubah, jadi kamu dapat soal baru.');
+    }
   }
   // A reported item can be opened directly; also how the 360x640 fit test
   // reaches the longest continuation in the dataset.
