@@ -256,5 +256,110 @@ class Output(unittest.TestCase):
         self.assertNotEqual(v1, S.dataset_version("aa", "bb", dict(cfg, min_items_to_offer=11)))
 
 
+class TailDistractors(unittest.TestCase):
+    """contract §8: a distractor is a tail of another ayah, not an opening."""
+
+    verses = [
+        {"surah": 1, "ayah": 1, "text": "ا ب ج د"},
+        {"surah": 1, "ayah": 2, "text": "ه و ز ح ط"},
+        {"surah": 1, "ayah": 3, "text": "ي ك ل م ن ص"},
+        {"surah": 2, "ayah": 1, "text": "ق ر س ت ث"},
+        {"surah": 2, "ayah": 2, "text": "خ ذ ض ظ غ"},
+        {"surah": 2, "ayah": 3, "text": "ا ب"},  # exactly k=2 words: a tail would be an opening
+        {"surah": 3, "ayah": 1, "text": "ل م ن ص"},  # never in scope in these tests
+    ]
+
+    def env(self, scope_surahs=None, relation=None):
+        return {
+            "cfg": S.GATE_CONFIG,
+            "verses": self.verses,
+            "tokens": [v["text"].split(" ") for v in self.verses],
+            "tails": {},
+            "scope_surahs": scope_surahs or {"tiny": {1, 2}},
+            "relation": relation or {},
+            "successors": {"ب": {"ه"}},
+        }
+
+    def where(self, d):
+        for i, v in enumerate(self.verses):
+            if (v["surah"], v["ayah"]) == (d["surah"], d["ayah"]):
+                return i
+        raise AssertionError(f"{d} names no verse")
+
+    def test_build_tails_excludes_verses_whose_tail_would_be_the_whole_verse(self):
+        tails = S.build_tails([v["text"].split(" ") for v in self.verses], 2)
+        self.assertNotIn(6, tails)  # 2:3 has exactly two words
+        self.assertEqual(tails[1], "ج د")  # 1:1 ends "ج د"
+        self.assertEqual(list(tails), sorted(tails))  # surah:ayah order, for free
+
+    def test_every_distractor_is_a_tail_of_the_answers_word_count(self):
+        got, fell_back = S.pick_tails("1:1:2", 1, 2, "ج د", "ب", "tiny", self.env())
+        self.assertFalse(fell_back)
+        self.assertEqual(len(got), 3)
+        for d in got:
+            src = self.verses[self.where(d)]["text"].split(" ")
+            self.assertEqual(len(d["text"].split(" ")), 2)
+            self.assertEqual(" ".join(src[-2:]), d["text"])  # ends at the ayah's last word
+            self.assertGreater(len(src), 2)  # never that verse's opening words
+
+    def test_source_ayahs_are_distinct_and_never_the_items_own(self):
+        got, _ = S.pick_tails("1:1:2", 1, 2, "ج د", "ب", "tiny", self.env())
+        seen = {(d["surah"], d["ayah"]) for d in got}
+        self.assertEqual(len(seen), 3)
+        self.assertNotIn((1, 1), seen)
+
+    def test_same_scope_is_used_when_it_can_supply_three(self):
+        got, fell_back = S.pick_tails("1:1:2", 1, 2, "ج د", "ب", "tiny", self.env({"tiny": {1, 2}}))
+        self.assertFalse(fell_back)
+        self.assertEqual(len(got), 3)
+        self.assertTrue(all(d["surah"] in (1, 2) for d in got))  # surah 3 is out of scope
+
+    def test_thin_scope_falls_back_and_says_so(self):
+        got, fell_back = S.pick_tails("1:1:2", 1, 2, "ج د", "ب", "tiny", self.env({"tiny": {1}}))
+        self.assertTrue(fell_back)  # surah 1 alone has only two usable tails
+        self.assertEqual(len(got), 3)
+
+    def test_deterministic(self):
+        a = S.pick_tails("1:1:2", 1, 2, "ج د", "ب", "tiny", self.env())
+        b = S.pick_tails("1:1:2", 1, 2, "ج د", "ب", "tiny", self.env())
+        self.assertEqual(a, b)
+        c = S.pick_tails("1:1:3", 1, 2, "ج د", "ب", "tiny", self.env())
+        self.assertNotEqual([d["text"] for d in a[0]], [d["text"] for d in c[0]])
+
+    def test_mutashabih_tag_follows_the_cc0_relation_only(self):
+        # absolute 1 (1:1) is related to absolute 2 (1:2) and nothing else.
+        got, _ = S.pick_tails("1:1:2", 1, 2, "ج د", "ب", "tiny", self.env(relation={1: {2}}))
+        tagged = {d["similarity"] for d in got if (d["surah"], d["ayah"]) == (1, 2)}
+        self.assertEqual(tagged, {"mutashabih"})
+        for d in got:
+            if (d["surah"], d["ayah"]) != (1, 2):
+                self.assertEqual(d["similarity"], "fallback")
+
+
+class ShapeCounts(unittest.TestCase):
+    def test_counts_only_enabled_items_and_flags_an_opening(self):
+        verses = [
+            {"surah": 1, "ayah": 1, "text": "ا ب ج د"},
+            {"surah": 1, "ayah": 2, "text": "ه و ز ح"},
+            {"surah": 1, "ayah": 3, "text": "ط ي ك"},
+        ]
+        item = {
+            "correct_continuation": "ج د",
+            "enabled": True,
+            "distractors": [
+                {"text": "ز ح", "surah": 1, "ayah": 2, "similarity": "fallback"},
+                {"text": "ه و", "surah": 1, "ayah": 2, "similarity": "fallback"},  # opening
+                {"text": "ط ي ك", "surah": 1, "ayah": 3, "similarity": "fallback"},  # whole verse
+            ],
+        }
+        s = S.shape_report([item], verses)
+        self.assertEqual(s["items"], 1)
+        self.assertEqual(s["slots"], 3)
+        self.assertEqual(s["tail"], 1)  # only "ز ح" is a proper tail
+        self.assertEqual(s["exact_words"], 2)  # "ز ح" and "ه و"; "ط ي ك" is three words
+        self.assertEqual(s["opening"], 1)  # the whole verse is its own opening
+        self.assertEqual(s["answer_only_tail"], 0)  # one distractor does end at an ayah end
+
+
 if __name__ == "__main__":
     unittest.main()

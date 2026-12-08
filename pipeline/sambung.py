@@ -85,9 +85,9 @@ GATE_CONFIG = {
     "min_items_to_offer": 10,
     "audit_sample_size": 100,
     "audit_seed": "sambung-ayat/audit/1",
-    "distractor_pool_successor_words": 40,
-    "distractor_pool_per_successor": 3,
-    "distractor_pool_spread": 40,
+    # contract §8 rule 4: candidates are sorted by surah:ayah and picked by
+    # seed(id, slot_index). This is that seed.
+    "distractor_tail_seed": "sambung-ayat/distractor/1",
 }
 
 GATE_RULES = [
@@ -333,123 +333,105 @@ def build_successors(verses):
     return succ
 
 
-def shared_bigrams(a, b):
-    ga = {tuple(a[i:i + 2]) for i in range(len(a) - 1)}
-    gb = {tuple(b[i:i + 2]) for i in range(len(b) - 1)}
-    return len(ga & gb)
+def build_tails(tokens_by_abs, k):
+    """Every verse that can give a *proper* tail of k words: abs -> tail text.
 
-
-def spread_sample(seq, k):
-    """k occurrences evenly spaced across the Qur'an, not the first k.
-
-    Picking the ends of the list biases every distractor towards Al-Baqarah, so
-    the picks sit at the centre of k equal buckets. Deterministic, no shuffling.
+    `> k`, not `>= k`: a verse of exactly k words would make its tail its own
+    opening words, and an option that is its source verse's opening is the tell
+    contract §8 exists to remove. Insertion order is ascending absolute verse,
+    which is surah:ayah order — §8 rule 4's sort, for free.
     """
-    m = len(seq)
-    picks = [(2 * i + 1) * m // (2 * k) for i in range(k)]
-    return [seq[i] for i in dict.fromkeys(picks)]
+    return {
+        n: detokenize(t[-k:])
+        for n, t in enumerate(tokens_by_abs, start=1)
+        if len(t) > k
+    }
 
 
-def candidate_pool(abs_no, tokens, split, first_tok_idx, successors, relation, cfg, verse_count):
-    """Bounded, deterministic candidate pool for one item's distractors."""
-    pool, seen = [], set()
-
-    def add(n):
-        if n == abs_no or n in seen or not 1 <= n <= verse_count:
-            return
-        seen.add(n)
-        pool.append(n)
-
-    for n in sorted(relation.get(abs_no, ())):
-        add(n)
-    for w in [w for w in sorted(successors.get(tokens[split - 1], ())) if w in first_tok_idx][
-        : cfg["distractor_pool_successor_words"]
-    ]:
-        for n in spread_sample(first_tok_idx[w], cfg["distractor_pool_per_successor"]):
-            add(n)
-    for j in range(cfg["distractor_pool_spread"]):
-        add((abs_no * 37 + j * 149) % verse_count + 1)
-    return pool
+def tail_seed_index(iid, slot, n, seed):
+    return int(sha256_bytes(f"{seed}|{iid}|{slot}".encode("utf-8"))[:16], 16) % n
 
 
-def pick_distractors(abs_no, corr, fragment_last, pool, verses, successors, relation, cfg):
-    """Three distractors: plausible continuations first, curated mutashabih second.
+def pick_tails(iid, own, k, corr_text, frag_last, scope, env):
+    """Three tails for one item per contract §8, or fewer if supply runs out.
 
-    Length bracketing is deliberate. If the correct continuation is the longest
-    or the shortest option, the answer is guessable from length alone, and
-    slicing every option to the same word count makes that a coin flip on rank.
-    Selection therefore insists on one shorter and one longer option, so the
-    length gate is a safety net rather than the thing that kills half the set.
+    Ordering is plausibility first, then §8 rule 4's preference (related and
+    same-scope before either alone). §8's verification is blocking and demands
+    one distractor whose first word can follow the fragment, so the requirement
+    filters and the preference orders what survives — the same order rev 3 used.
 
-    Plausibility outranks curation here on purpose: a curated mutashabih whose
-    opening cannot follow this fragment is a visibly wrong option, not a good
-    distractor. Where a curated pair is also plausible, curation wins the tie.
+    Scope is never widened for plausibility: rule 3 keeps an item inside its own
+    scope whenever that scope yields three usable tails, so an item whose scope
+    holds no plausible tail is disabled rather than quietly cross-scoped.
     """
-    k = len(corr)
-    long_corr = len(detokenize(corr))
-    plausible_words = successors.get(fragment_last, ())
-    corr_text = detokenize(corr)
+    cfg = env["cfg"]
+    tails = env["tails"].get(k)
+    if tails is None:
+        tails = env["tails"][k] = build_tails(env["tokens"], k)
+    verses = env["verses"]
+    scoped = env["scope_surahs"][scope]
 
-    def rank(slice_len):
-        out = []
-        for n in pool:
-            vt = tokenize(verses[n - 1]["text"])
-            if len(vt) < slice_len:
-                continue
-            text = detokenize(vt[:slice_len])
-            if text == corr_text:
-                continue
-            out.append((
-                0 if vt[0] in plausible_words else 1,
-                0 if n in relation.get(abs_no, ()) else 1,
-                -shared_bigrams(corr, vt[:slice_len]),
-                n,
-                text,
-            ))
-        out.sort(key=lambda e: (e[0], e[1], e[2]))  # stable: ties keep pool order
-        return out
+    candidates = [n for n in tails if n != own]
+    in_scope = [n for n in candidates if verses[n - 1]["surah"] in scoped]
+    fell_back = len(in_scope) < cfg["required_distractors"]
+    pool = candidates if fell_back else in_scope
 
-    ranked = rank(k)
-    for alt in (k - 1, k + 1, k - 2, k + 2):
-        if len(ranked) >= cfg["required_distractors"] * 2 or alt < 1:
-            break
-        ranked += rank(alt)
+    related = env["relation"].get(own, ())
+    follows = env["successors"].get(frag_last, ())
+    answer_len = len(corr_text)
 
-    chosen, used_text, used_abs = [], set(), set()
+    buckets = {}
+    for n in pool:
+        text = tails[n]
+        if text == corr_text:
+            continue
+        tier = (0 if n in related else 1) + (0 if verses[n - 1]["surah"] in scoped else 2)
+        buckets.setdefault((tokenize(text)[0] not in follows, tier), []).append(n)
+    order = sorted(buckets)
 
-    def take(entry):
-        chosen.append(entry)
-        used_text.add(entry[4])
-        used_abs.add(entry[3])
+    chosen, used_abs, used_text = [], set(), {corr_text}
 
-    def first_where(pred):
-        for e in ranked:
-            if e[3] not in used_abs and e[4] not in used_text and pred(len(e[4])):
-                return e
+    def first_available(need_short, need_long):
+        for key in order:
+            avail = [
+                n for n in buckets[key]
+                if n not in used_abs and tails[n] not in used_text
+                and (not need_short or len(tails[n]) <= answer_len)
+                and (not need_long or len(tails[n]) >= answer_len)
+            ]
+            if avail:
+                return avail
         return None
 
-    short = first_where(lambda ln: ln < long_corr)
-    if short:
-        take(short)
-    long_ = first_where(lambda ln: ln > long_corr)
-    if long_:
-        take(long_)
-    for e in ranked:
-        if len(chosen) >= cfg["required_distractors"]:
+    last = cfg["required_distractors"] - 1
+    for slot in range(cfg["required_distractors"]):
+        avail = None
+        if slot == last:
+            # The last slot also leaves the answer's character length inside the
+            # options' range, so `length_chars` stays a safety net instead of the
+            # rule that disables half the set.
+            avail = first_available(
+                not any(len(tails[n]) <= answer_len for n in chosen),
+                not any(len(tails[n]) >= answer_len for n in chosen),
+            )
+        if avail is None:
+            avail = first_available(False, False)
+        if avail is None:
             break
-        if e[3] in used_abs or e[4] in used_text:
-            continue
-        take(e)
+        n = avail[tail_seed_index(iid, slot, len(avail), cfg["distractor_tail_seed"])]
+        chosen.append(n)
+        used_abs.add(n)
+        used_text.add(tails[n])
 
     return [
         {
-            "text": text,
+            "text": tails[n],
             "surah": verses[n - 1]["surah"],
             "ayah": verses[n - 1]["ayah"],
-            "similarity": "mutashabih" if n in relation.get(abs_no, ()) else "fallback",
+            "similarity": "mutashabih" if n in related else "fallback",
         }
-        for (plausible_rank, curated_rank, negshared, n, text) in chosen[: cfg["required_distractors"]]
-    ]
+        for n in chosen
+    ], fell_back
 
 
 # ---------------------------------------------------------------- generation
@@ -464,37 +446,55 @@ def choose_split(n_tokens, prefix, cfg):
 
 def build_items(verses, abs_join, juz_of, relation, successors, cfg):
     skel = basmalah_skel(verses)
-    first_tok_idx = {}
-    for i, v in enumerate(verses, start=1):
-        first_tok_idx.setdefault(tokenize(v["text"])[0], []).append(i)
-
-    items, ineligible = [], []
-    for abs_no, v in enumerate(verses, start=1):
-        tokens = tokenize(v["text"])
-        if detokenize(tokens) != v["text"]:
+    tokens_by_abs = [tokenize(v["text"]) for v in verses]
+    for i, v in enumerate(verses):
+        if detokenize(tokens_by_abs[i]) != v["text"]:
             raise SystemExit(f"tokenizer does not round-trip {v['surah']}:{v['ayah']}")
+
+    scope_surahs = {s: set() for s in SCOPE_IDS}
+    for i, v in enumerate(verses):
+        for s in scopes_for(juz_of[i]):
+            scope_surahs[s].add(v["surah"])
+
+    env = {
+        "cfg": cfg,
+        "verses": verses,
+        "tokens": tokens_by_abs,
+        "tails": {},
+        "scope_surahs": scope_surahs,
+        "relation": relation,
+        "successors": successors,
+    }
+
+    items, ineligible, fallbacks = [], [], []
+    for abs_no, v in enumerate(verses, start=1):
+        tokens = tokens_by_abs[abs_no - 1]
         prefix = basmalah_prefix(v["surah"], v["ayah"], tokens, skel)
         split = choose_split(len(tokens), prefix, cfg)
         if split is None:
             ineligible.append(abs_no)
             continue
         corr = tokens[split:]
-        distractors = pick_distractors(
-            abs_no, corr, tokens[split - 1],
-            candidate_pool(abs_no, tokens, split, first_tok_idx, successors, relation, cfg, len(verses)),
-            verses, successors, relation, cfg,
+        corr_text = detokenize(corr)
+        iid = f"{v['surah']}:{v['ayah']}:{split}"
+        tags = scopes_for(juz_of[abs_no - 1])
+        scope = next(s for s in tags if s != "all")
+        distractors, fell_back = pick_tails(
+            iid, abs_no, len(corr), corr_text, tokens[split - 1], scope, env
         )
+        if fell_back:
+            fallbacks.append((iid, scope))
         items.append({
             "surah": v["surah"],
             "ayah": v["ayah"],
             "split_index": split,
-            "correct_continuation": detokenize(corr),
+            "correct_continuation": corr_text,
             "distractors": distractors,
-            "scope_tags": scopes_for(juz_of[abs_no - 1]),
+            "scope_tags": tags,
             "enabled": False,
             "_abs": abs_no,
         })
-    return items, ineligible
+    return items, ineligible, fallbacks
 
 
 def item_id(it):
@@ -679,8 +679,10 @@ def verify(items_path, verses_path, distractors_path, cfg):
 
     Checks, in order: tokenizer round-trip on the source, item shape, derived id
     uniqueness and sort order, fragment+continuation == source bytes, distractor
-    text is a verbatim prefix of its named verse, provenance tags match the CC0
-    list in both directions, and the recorded `enabled` matches the gates.
+    text is a verbatim *tail* of its named verse ending at that ayah's last word
+    with the answer's word count and never the verse's opening words, provenance
+    tags match the CC0 list in both directions, and the recorded `enabled`
+    matches the gates.
     """
     problems = []
 
@@ -761,14 +763,29 @@ def verify(items_path, verses_path, distractors_path, cfg):
                 continue
             if it["scope_tags"] != scopes_for(juz_of[where[sa] - 1]):
                 bad(f"{iid}: scope_tags {it['scope_tags']} wrong for its juz")
+            corr_tokens = tokenize(it["correct_continuation"])
+            seen_dsa = set()
             for d in it["distractors"]:
                 dsa = (d["surah"], d["ayah"])
                 if dsa not in where:
                     bad(f"{iid}: distractor {dsa} is not in the source")
                     continue
+                if dsa == sa:
+                    bad(f"{iid}: distractor {dsa} is the item's own ayah")
+                if dsa in seen_dsa:
+                    bad(f"{iid}: two distractors share source ayah {dsa}")
+                seen_dsa.add(dsa)
                 dtext = verses[where[dsa] - 1]["text"]
-                if not (dtext == d["text"] or dtext.startswith(d["text"] + " ")):
-                    bad(f"{iid}: distractor {dsa} text is not a verbatim prefix of that verse")
+                dtokens = tokenize(d["text"])
+                if not (dtext == d["text"] or dtext.endswith(" " + d["text"])):
+                    bad(f"{iid}: distractor {dsa} text is not a verbatim tail of that verse")
+                if len(dtokens) >= len(tokenize(dtext)):
+                    bad(f"{iid}: distractor {dsa} is its source verse's opening words")
+                if len(dtokens) != len(corr_tokens):
+                    bad(
+                        f"{iid}: distractor {dsa} has {len(dtokens)} words, "
+                        f"the answer has {len(corr_tokens)}"
+                    )
                 dn = where[dsa]
                 covered = dn in relation.get(where[sa], ())
                 if d["similarity"] == "mutashabih" and not covered:
@@ -792,7 +809,45 @@ def verify(items_path, verses_path, distractors_path, cfg):
 
 
 # ---------------------------------------------------------------- counts
-def counts_report(items, verses, juz_of):
+def shape_report(items, verses):
+    """The §8 acceptance numbers, measured on what is actually being served.
+
+    "The correct option is never the only one ending at an ayah end" is counted
+    as items where no distractor ends at its own ayah's last word: the answer
+    always does, because it is its verse's own tail.
+    """
+    where = {(v["surah"], v["ayah"]): i for i, v in enumerate(verses)}
+    s = {
+        "slots": 0,
+        "tail": 0,
+        "exact_words": 0,
+        "opening": 0,
+        "answer_only_tail": 0,
+        "items": 0,
+    }
+    for it in items:
+        if not it["enabled"]:
+            continue
+        s["items"] += 1
+        answer_words = len(tokenize(it["correct_continuation"]))
+        ends = 0
+        for d in it["distractors"]:
+            s["slots"] += 1
+            dt = tokenize(d["text"])
+            src = tokenize(verses[where[(d["surah"], d["ayah"])]]["text"])
+            if detokenize(src[-len(dt):]) == d["text"] and len(src) > len(dt):
+                s["tail"] += 1
+                ends += 1
+            if len(dt) == answer_words:
+                s["exact_words"] += 1
+            if len(dt) >= len(src):
+                s["opening"] += 1
+        if not ends:
+            s["answer_only_tail"] += 1
+    return s
+
+
+def counts_report(items, verses, juz_of, fallbacks):
     per_juz = {j: [0, 0, 0] for j in range(1, 31)}
     per_scope = {s: [0, 0, 0] for s in SCOPE_IDS}
     tags = {s: {"mutashabih": 0, "fallback": 0} for s in SCOPE_IDS}
@@ -810,27 +865,50 @@ def counts_report(items, verses, juz_of):
         for r in it["_fails"]:
             by_rule[r] += 1
 
+    shape = shape_report(items, verses)
+    fallback_by_scope = {s: 0 for s in SCOPE_IDS}
+    for _, scope in fallbacks:
+        fallback_by_scope[scope] += 1
+
     lines = ["| juz | generated | enabled | disabled |", "|---|---|---|---|"]
     for j in range(1, 31):
         g, e, d = per_juz[j]
         lines.append(f"| {j} | {g} | {e} | {d} |")
-    lines += ["", "| scope | generated | enabled | disabled | mutashabih | fallback | offered |", "|---|---|---|---|---|---|---|"]
+    lines += ["", "| scope | generated | enabled | disabled | mutashabih | fallback | out-of-scope fallback items | offered |",
+              "|---|---|---|---|---|---|---|---|"]
     thin = []
     for s in SCOPE_IDS:
         g, e, d = per_scope[s]
         offered = "yes" if e >= GATE_CONFIG["min_items_to_offer"] else "NO (<10)"
         if e < GATE_CONFIG["min_items_to_offer"]:
             thin.append(s)
-        lines.append(f"| `{s}` | {g} | {e} | {d} | {tags[s]['mutashabih']} | {tags[s]['fallback']} | {offered} |")
+        lines.append(
+            f"| `{s}` | {g} | {e} | {d} | {tags[s]['mutashabih']} | {tags[s]['fallback']} "
+            f"| {fallback_by_scope[s]} | {offered} |"
+        )
     lines += ["", "| gate rule | items disabled |", "|---|---|"]
     for r in GATE_RULES:
         lines.append(f"| `{r}` | {by_rule[r]} |")
+    lines += [
+        "",
+        "| distractor shape (enabled items) | measured | required |",
+        "|---|---|---|",
+        f"| distractor slots | {shape['slots']} | — |",
+        f"| slots ending at their source ayah's last word | {shape['tail']} | {shape['slots']} |",
+        f"| slots with exactly the answer's word count | {shape['exact_words']} | {shape['slots']} |",
+        f"| slots that are their source verse's opening words | {shape['opening']} | 0 |",
+        f"| items where the answer is the only option ending at an ayah end "
+        f"| {shape['answer_only_tail']} / {shape['items']} | 0 |",
+    ]
     return {
         "per_juz": per_juz,
         "per_scope": per_scope,
         "tags": tags,
         "by_rule": by_rule,
         "thin_scopes": thin,
+        "shape": shape,
+        "fallback_by_scope": fallback_by_scope,
+        "fallback_items": fallbacks,
         "markdown": lines,
         "ayat": len(verses),
     }
@@ -853,7 +931,7 @@ def main():
     check_abs_range(relation, len(verses))
     successors = build_successors(verses)
 
-    items, ineligible = build_items(verses, abs_join, juz_of, relation, successors, cfg)
+    items, ineligible, fallbacks = build_items(verses, abs_join, juz_of, relation, successors, cfg)
     gate_stats = apply_gates(items, verses, cfg, successors)
 
     for it in items:
@@ -882,7 +960,7 @@ def main():
     }
 
     index, written = write_dataset(items, meta, cfg)
-    counts = counts_report(items, verses, juz_of)
+    counts = counts_report(items, verses, juz_of, fallbacks)
     audit_path, audit_n = write_audit(items, counts, cfg)
     verified = verify(ITEMS_DIR, paths["text"], paths["distractors"], cfg)
 
@@ -903,8 +981,19 @@ def main():
         print(f"  {scope:10} {s['bytes']:>9} b  gzip {s['gzip_bytes']:>8} b  enabled {s['enabled_count']}")
     if counts["thin_scopes"]:
         print(f"\nNOT OFFERED (<{cfg['min_items_to_offer']} enabled): " + ", ".join(counts["thin_scopes"]))
-    print(f"\naudit       {audit_n} items -> {os.path.relpath(audit_path, REPO)}")
+    print(f"audit       {audit_n} items -> {os.path.relpath(audit_path, REPO)}")
     print(f"verified    {verified} items across {len(SCOPE_IDS)} shards — byte-exact, provenance, gates")
+    sh = counts["shape"]
+    print(
+        f"shape       {sh['tail']}/{sh['slots']} distractors end at their ayah's last word, "
+        f"{sh['exact_words']}/{sh['slots']} carry the answer's word count, {sh['opening']} are openings"
+    )
+    print(
+        f"leak        the answer is the only option ending at an ayah end in "
+        f"{sh['answer_only_tail']} of {sh['items']} items"
+    )
+    fell = ", ".join(f"{s}={n}" for s, n in counts["fallback_by_scope"].items() if n)
+    print(f"fallback    out-of-scope distractor sources: {fell or 'none'}")
     return 0
 
 
