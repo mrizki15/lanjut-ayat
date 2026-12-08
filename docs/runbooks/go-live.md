@@ -37,8 +37,13 @@ core: all checks passed — EPOCH 2026-12-16, today 2026-12-09 reads Hari 1
 ```
 
 Then deploy (`sh app/tools/deploy.sh`) and read a card on a phone on launch morning: the
-line above the score must say `Hari 1`. Afterwards this fix costs a deploy and renumbers
-everyone, so it is done once, before the first real user.
+line above the score must say `Hari 1`. Note which surface that is — the counter is **only
+on the share card**, never on the page. The page header shows the scope and the streak
+(`Runtutan 0`); `Hari N` is drawn by `drawCard()` in `app.js`. So the launch-morning check
+is: answer, tap *Bagikan hasil*, and read the card's third line.
+
+Afterwards this fix costs a deploy and renumbers everyone, so it is done once, before the
+first real user.
 
 ## 2. What the counter reports, and what it cannot
 
