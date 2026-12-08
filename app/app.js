@@ -60,7 +60,7 @@ function renderStreak(count, reset) {
 // would carry the browser chrome and the wrong aspect ratio.
 
 const CARD = { w: 1080, h: 1920, pad: 88 };
-const CARD_URL = 'lanjutayat.pages.dev';
+const CARD_URL = 'lanjutayat.my.id';
 const CAPTION = 'Satu soal sambung ayat hari ini. Lanjutannya apa?';
 
 function drawCard(ctx, d) {
