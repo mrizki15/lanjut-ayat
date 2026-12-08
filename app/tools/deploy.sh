@@ -13,4 +13,4 @@ rsync -a --exclude dist --exclude tools --exclude 'fonts/upstream' --exclude 'fo
 # upstream/ is excluded above, so the one file that has to travel from it is
 # copied explicitly — without this the path falls through to the HTML fallback.
 cp fonts/upstream/OFL.txt dist/fonts/OFL.txt
-exec pnpm dlx wrangler@latest pages deploy dist --project-name sambung-ayat --branch main --commit-dirty=true "$@"
+exec pnpm dlx wrangler@latest pages deploy dist --project-name lanjutayat --branch main --commit-dirty=true "$@"

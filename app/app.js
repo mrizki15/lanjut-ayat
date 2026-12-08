@@ -1,6 +1,6 @@
 'use strict';
 
-// Sambung Ayat — one daily question, no backend.
+// Lanjut Ayat — one daily question, no backend.
 // Selection and streak arithmetic live in core.js; this file owns the DOM.
 
 const { idOf, byId, seededOrder, selectIndex, advanceStreak } = window.Core;
@@ -44,7 +44,7 @@ function reportHref(item, choice) {
     '',
     'Masalah: ',
   ].join('\n');
-  return `mailto:?subject=${encodeURIComponent(`Laporan soal Sambung Ayat ${idOf(item)}`)}&body=${encodeURIComponent(body)}`;
+  return `mailto:?subject=${encodeURIComponent(`Laporan soal Lanjut Ayat ${idOf(item)}`)}&body=${encodeURIComponent(body)}`;
 }
 
 function renderStreak(count, reset) {
@@ -102,7 +102,7 @@ function answerLine(text, ref, cls) {
 }
 
 function renderQuestion(item, fragment, scopeLabel) {
-  el('scope-label').textContent = `Sambung Ayat · ${scopeLabel}`;
+  el('scope-label').textContent = `Lanjut Ayat · ${scopeLabel}`;
   el('fragment').textContent = fragment;
   show(el('question'), true);
   show(el('loading'), false);
@@ -206,7 +206,7 @@ async function boot() {
 
   const saved = store.get(KEY.answer);
   if (saved && saved.date === day && saved.id === idOf(item)) {
-    el('scope-label').textContent = `Sambung Ayat · ${scopeLabel}`;
+    el('scope-label').textContent = `Lanjut Ayat · ${scopeLabel}`;
     el('fragment').textContent = fragment;
     show(el('question'), true);
     show(el('loading'), false);

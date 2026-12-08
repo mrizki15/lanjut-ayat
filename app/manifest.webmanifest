@@ -1,6 +1,6 @@
 {
-  "name": "Sambung Ayat",
-  "short_name": "Sambung Ayat",
+  "name": "Lanjut Ayat",
+  "short_name": "Lanjut Ayat",
   "description": "Satu soal sambung ayat setiap hari.",
   "lang": "id",
   "start_url": "./",
