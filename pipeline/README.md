@@ -16,7 +16,7 @@ build needs no network. If a vendor file is missing, the pipeline fetches it onc
 from the URL pinned in `pins.json` and refuses to run on any hash mismatch.
 
 ```
-python3 -m unittest discover -s pipeline -v     # 32 tests, no network
+python3 -m unittest discover -s pipeline -v     # 43 tests, no network
 python3 pipeline/spike_step0.py                 # M1 Step 0 go/no-go evidence
 ```
 

@@ -231,6 +231,29 @@ class Ids(unittest.TestCase):
         self.assertEqual(sorted(ids)[0], "100:10:2")
 
 
+class Corrections(unittest.TestCase):
+    """SA-19: a report retires an item, and the retirement busts the cache."""
+
+    it = {"surah": 2, "ayah": 196, "split_index": 36}
+    retired = dict(S.GATE_CONFIG, corrections={"2:196:36": "2026-12-12 report: split gives the answer away"})
+
+    def test_a_retirement_disables_an_item_that_passes_every_gate(self):
+        self.assertTrue(S.is_enabled(self.it, [], S.GATE_CONFIG))
+        self.assertFalse(S.is_enabled(self.it, [], self.retired))
+
+    def test_a_retirement_cannot_re_enable_a_gate_failure(self):
+        self.assertFalse(S.is_enabled(self.it, ["pause_mark"], S.GATE_CONFIG))
+        self.assertFalse(S.is_enabled(self.it, ["pause_mark"], self.retired))
+
+    def test_a_retirement_changes_dataset_version(self):
+        # The map is inside the hash, so a correction cannot ship under the old
+        # cache name — that is what makes the fix reach a returning device.
+        self.assertNotEqual(
+            S.dataset_version("aa", "bb", S.GATE_CONFIG),
+            S.dataset_version("aa", "bb", self.retired),
+        )
+
+
 class Output(unittest.TestCase):
     def test_public_item_is_exactly_contract_section_2(self):
         it = Gates().good()

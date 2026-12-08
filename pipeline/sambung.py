@@ -88,6 +88,14 @@ GATE_CONFIG = {
     # contract §8 rule 4: candidates are sorted by surah:ayah and picked by
     # seed(id, slot_index). This is that seed.
     "distractor_tail_seed": "sambung-ayat/distractor/1",
+    # A reported item is retired, never rewritten: the text is build-verified
+    # byte-for-byte against the source, so the defect a report can name is a weak
+    # or misleading question, and same-day trust repair is to stop offering it.
+    # Keys are `{surah}:{ayah}:{split_index}` as the report names them; values are
+    # the date and the reason, kept in the published index as the audit trail.
+    # This map is inside the version hash, so adding an entry changes
+    # `dataset_version` and the service worker's cache name with it (SA-19).
+    "corrections": {},
 }
 
 GATE_RULES = [
@@ -501,6 +509,14 @@ def item_id(it):
     return f"{it['surah']}:{it['ayah']}:{it['split_index']}"
 
 
+def is_enabled(it, fails, cfg):
+    """Offered only when no gate rule failed and no report retired the item.
+
+    A correction can retire; it can never re-enable something a gate rejected.
+    """
+    return not fails and item_id(it) not in cfg["corrections"]
+
+
 # ---------------------------------------------------------------- gates
 def gate_item(it, verse_text, prefix, cfg, successors):
     """Every named rule, recomputed from the item and the source text.
@@ -558,7 +574,7 @@ def apply_gates(items, verses, cfg, successors):
         fails = gate_item(it, v["text"], prefix, cfg, successors)
         for r in fails:
             stats[r] += 1
-        it["enabled"] = not fails
+        it["enabled"] = is_enabled(it, fails, cfg)
         it["_fails"] = fails
     return stats
 
@@ -794,11 +810,17 @@ def verify(items_path, verses_path, distractors_path, cfg):
                     bad(f"{iid}: distractor {dsa} tagged fallback but the CC0 list does cover it")
             prefix = basmalah_prefix(it["surah"], it["ayah"], tokens, skel)
             fails = gate_item(it, text, prefix, cfg, successors)
-            if (not fails) != bool(it["enabled"]):
+            if is_enabled(it, fails, cfg) != bool(it["enabled"]):
                 bad(f"{iid}: enabled={it['enabled']} but gates say {fails or 'pass'}")
             enabled += 1 if it["enabled"] else 0
         if enabled != index["shards"][scope]["enabled_count"]:
             bad(f"{scope}: enabled count {enabled} != index {index['shards'][scope]['enabled_count']}")
+
+    # A correction naming no shipped id retires nothing and hides a typo in a map
+    # nobody re-reads, while the report it answers stays open in the inbox.
+    for iid in cfg["corrections"]:
+        if iid not in seen_ids:
+            bad(f"correction {iid} names no shipped item — the key must be exactly the id the report printed")
 
     if problems:
         print(f"\nVERIFICATION FAILED — {len(problems)} problem(s)", file=sys.stderr)
@@ -972,6 +994,7 @@ def main():
     print(f"items       {len(items)} generated, {sum(1 for i in items if i['enabled'])} enabled, "
           f"{sum(1 for i in items if not i['enabled'])} disabled")
     print(f"gates       " + ", ".join(f"{r}={n}" for r, n in gate_stats.items() if n))
+    print(f"corrections {len(cfg['corrections'])} item(s) retired by report")
     print()
     print("\n".join(counts["markdown"]))
     print()

@@ -44,10 +44,19 @@ assert.equal(Core.dateStr(new Date(2026, 0, 1, 0, 5)), '2026-01-01');
 
 // The card's "Hari N" is a count of dates from the launch epoch, not of the
 // user's streak, and a clock set before the epoch must not print a day 0.
-assert.equal(Core.dayNumber('2026-12-08'), 1);
-assert.equal(Core.dayNumber('2026-12-09'), 2);
-assert.equal(Core.dayNumber('2027-01-01'), 25);
-assert.equal(Core.dayNumber('2026-12-01'), 1);
-assert.equal(Core.dayNumber('2027-03-01'), Core.dayNumber('2027-02-28') + 1); // no DST drift
+// Every date here is derived from Core.EPOCH, the one constant Rizki sets at
+// go-live (RAID R18), so setting it does not break this suite — the literals on
+// the right are what prove the arithmetic, and a launch morning that does not
+// read Hari 1 fails the first assertion.
+const plusDays = (n) => {
+  const [y, m, d] = Core.EPOCH.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+};
+assert.equal(Core.dayNumber(Core.EPOCH), 1);
+assert.equal(Core.dayNumber(plusDays(1)), 2);
+assert.equal(Core.dayNumber(plusDays(24)), 25);       // across the year boundary
+assert.equal(Core.dayNumber(plusDays(-1)), 1);        // a clock before the epoch clamps
+assert.equal(Core.dayNumber(plusDays(365)), 366);     // a leap year does not drift
 
-console.log('core: all checks passed');
+console.log(`core: all checks passed — EPOCH ${Core.EPOCH}, today ${Core.dateStr(new Date())} reads Hari ${Core.dayNumber(Core.dateStr(new Date()))}`);

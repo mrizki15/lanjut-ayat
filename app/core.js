@@ -33,11 +33,16 @@
 
   const selectIndex = (scope, day, n) => fnv1a(`${scope}\n${day}`) % n;
 
-  // Day 1 is the day the daily challenge shipped. The number comes from the
+  // Day 1 is the day the daily challenge launched. The number comes from the
   // local date, not from anything the user has done, so two cards from the same
   // day carry the same "Hari N" and the PRD's screen ("Hari 12 · runtutan 7")
   // can show a larger day than the streak. A device whose clock is before the
   // epoch still reads Hari 1 rather than a negative.
+  //
+  // The value is Rizki's to name at go-live (RAID R18) and is never the build
+  // date: a card printed on launch morning must read Hari 1, not the age of the
+  // repository. Exported so the test checks dayNumber() against the same
+  // constant the app reads, whatever date is set here.
   const EPOCH = '2026-12-08';
   function dayNumber(day, epoch = EPOCH) {
     const utc = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -52,6 +57,6 @@
     return { last: day, count: 1, reset: s.count > 0 };
   }
 
-  root.Core = { idOf, fnv1a, byId, dateStr, seededOrder, selectIndex, advanceStreak, dayNumber };
+  root.Core = { idOf, fnv1a, byId, dateStr, seededOrder, selectIndex, advanceStreak, dayNumber, EPOCH };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

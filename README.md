@@ -26,6 +26,7 @@ revealed with its surah and ayah number. Free, no account, installable, works of
 | `pipeline/` | The dataset build. Turns the Tanzil text into versioned item shards. See `pipeline/README.md` |
 | `pipeline/vendor/` | Vendored source text and distractor source, so the build needs no network |
 | `docs/evidence/` | Verification screenshots and rendered artifacts, kept as record |
+| `docs/runbooks/` | `go-live.md` — the launch-morning checks and what the counter can and cannot report; `correct-a-reported-item.md` — SA-19, the same-day fix |
 
 `items/`, `audit/` and `dist/` are build output and gitignored: the build is the
 artifact, not the bytes.
