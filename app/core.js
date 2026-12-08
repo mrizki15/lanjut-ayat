@@ -43,7 +43,7 @@
   // date: a card printed on launch morning must read Hari 1, not the age of the
   // repository. Exported so the test checks dayNumber() against the same
   // constant the app reads, whatever date is set here.
-  const EPOCH = '2026-12-08';
+  const EPOCH = '2026-12-16';
   function dayNumber(day, epoch = EPOCH) {
     const utc = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
     return Math.max(1, Math.round((utc(day) - utc(epoch)) / 86400000) + 1);

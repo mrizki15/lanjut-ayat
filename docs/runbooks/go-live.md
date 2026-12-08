@@ -28,10 +28,12 @@ the arithmetic is wrong:
 - a clock **before** the epoch clamps to 1 instead of printing Hari 0 or a negative.
 
 It also prints the day the constant produces **today**, which is the number a card would
-show right now:
+show right now. Before launch that number is always `Hari 1` — the clamp working, not the
+arithmetic — so **a pre-launch read proves nothing about the date**; only launch morning
+does:
 
 ```
-core: all checks passed — EPOCH 2026-12-08, today 2026-12-08 reads Hari 1
+core: all checks passed — EPOCH 2026-12-16, today 2026-12-09 reads Hari 1
 ```
 
 Then deploy (`sh app/tools/deploy.sh`) and read a card on a phone on launch morning: the
