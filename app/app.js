@@ -3,7 +3,7 @@
 // Lanjut Ayat — one daily question, no backend.
 // Selection and streak arithmetic live in core.js; this file owns the DOM.
 
-const { idOf, byId, seededOrder, selectIndex, advanceStreak } = window.Core;
+const { idOf, byId, seededOrder, selectIndex, advanceStreak, dayNumber } = window.Core;
 
 const KEY = { pin: 'sambung.pin', streak: 'sambung.streak', answer: 'sambung.answer' };
 
@@ -52,7 +52,135 @@ function renderStreak(count, reset) {
   if (reset) setNotice('<strong>Runtutan terputus.</strong> Kamu melewatkan satu hari, jadi runtutan mulai lagi dari nol.');
 }
 
-function answer(item, chosenText) {
+// ── Share card ───────────────────────────────────────────────────────────────
+// 1080×1920 (9:16), drawn client-side. The name and the score carry the largest
+// type on the card because those are what survives a WhatsApp thumbnail; the URL
+// is drawn as text as well as shared as a link, because a reader retypes on a
+// device that cannot tap a picture. Drawn, never screenshotted: a screenshot
+// would carry the browser chrome and the wrong aspect ratio.
+
+const CARD = { w: 1080, h: 1920, pad: 88 };
+const CARD_URL = 'lanjutayat.pages.dev';
+const CAPTION = 'Satu soal sambung ayat hari ini. Lanjutannya apa?';
+
+function drawCard(ctx, d) {
+  const { w, h, pad } = CARD;
+  const inner = w - pad * 2;
+  const sans = (weight, size) => `${weight} ${size}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
+  const arabic = (size) => `400 ${size}px "Amiri Quran", 'Scheherazade New', serif`;
+  const fg = '#f4f1ea';
+  const dim = '#9a958c';
+  const good = '#7fd4a0';
+
+  ctx.fillStyle = '#0e0f11';
+  ctx.fillRect(0, 0, w, h);
+  ctx.textBaseline = 'top';
+  ctx.direction = 'ltr';
+  ctx.textAlign = 'left';
+
+  let y = 96;
+
+  ctx.fillStyle = fg;
+  ctx.font = sans(700, 112);
+  ctx.fillText('Lanjut Ayat', pad, y);
+  y += 112 + 20;
+
+  // The mechanic, or a stranger reads the name as a Qur'an reader app.
+  ctx.fillStyle = dim;
+  ctx.font = sans(400, 42);
+  ctx.fillText('Kuis sambung ayat', pad, y);
+  y += 42 + 40;
+
+  ctx.fillStyle = good;
+  ctx.fillRect(pad, y, 132, 4);
+  y += 4 + 44;
+
+  ctx.fillStyle = dim;
+  ctx.font = sans(400, 48);
+  ctx.fillText(`${d.scope} · Hari ${d.n}`, pad, y);
+  y += 48 + 84;
+
+  ctx.font = sans(400, 36);
+  ctx.fillText('Skor', pad, y);
+  y += 36 + 10;
+
+  ctx.fillStyle = fg;
+  ctx.font = sans(700, 300);
+  ctx.fillText(d.score, pad, y);
+  y += 340 + 34;
+
+  ctx.fillStyle = dim;
+  ctx.font = sans(400, 58);
+  ctx.fillText(`Runtutan ${d.streak}`, pad, y);
+  y += 58 + 72;
+
+  ctx.fillStyle = '#2a2c31';
+  ctx.fillRect(pad, y, inner, 2);
+  y += 2 + 56;
+
+  // One fillText per option, at a size that fits the line. A long option shrinks;
+  // it is never wrapped or clipped, because clipped Qur'an text is a correctness
+  // bug rather than a layout one. median option in juz30 is 21 chars, so the
+  // shrink only bites on the long scopes.
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  for (const o of d.options) {
+    let size = 56;
+    ctx.font = arabic(size);
+    const wide = ctx.measureText(o.text).width;
+    if (wide > inner) size = (56 * inner) / wide;
+    ctx.font = arabic(size);
+    ctx.fillStyle = o.right ? good : dim;
+    ctx.fillText(o.text, w - pad, y);
+    y += 120;
+  }
+
+  ctx.direction = 'ltr';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#2a2c31';
+  ctx.fillRect(pad, h - pad - 112, inner, 2);
+  ctx.fillStyle = fg;
+  ctx.font = sans(600, 56);
+  ctx.fillText(CARD_URL, pad, h - pad - 56);
+}
+
+async function shareCard(d) {
+  const canvas = document.createElement('canvas');
+  canvas.width = CARD.w;
+  canvas.height = CARD.h;
+  const ctx = canvas.getContext('2d');
+  // Without this the first draw can race the webfont and fall back to a serif
+  // face; the stack ends at serif, so the worst case is a different Arabic face,
+  // not tofu.
+  await document.fonts.load('400 56px "Amiri Quran"');
+  drawCard(ctx, d);
+
+  const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  const file = new File([blob], `lanjut-ayat-hari-${d.n}.png`, { type: 'image/png' });
+
+  // shortcut: the awaits above spend the click's transient activation, so a
+  // browser with a very short window can reject the share; the download below
+  // is the fallback and the user attaches the file by hand.
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], text: `${CAPTION}\nhttps://${CARD_URL}` });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10000);
+}
+
+function answer(item, chosenText, scopeLabel) {
   const correct = chosenText === item.correct_continuation;
   const day = today();
   const streak = advanceStreak(store.get(KEY.streak), day, yesterday());
@@ -85,6 +213,22 @@ function answer(item, chosenText) {
   note.style.margin = '0';
   note.textContent = `Runtutan ${streak.count}. Soal berikutnya pukul 00.00 waktu perangkatmu.`;
   box.append(note);
+
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.className = 'share';
+  share.textContent = 'Bagikan hasil';
+  share.addEventListener('click', () => shareCard({
+    scope: scopeLabel,
+    n: dayNumber(day),
+    // One question a day, so the score is out of one; the card says so plainly
+    // rather than pretending to a set that does not exist yet.
+    score: `${correct ? 1 : 0}/1`,
+    streak: streak.count,
+    options: [item.correct_continuation, ...item.distractors.map((x) => x.text)]
+      .map((text) => ({ text, right: text === item.correct_continuation })),
+  }));
+  box.append(share);
 
   show(box, true);
   // The two foot notes describe the streak and the offline scope; they belong
@@ -125,7 +269,7 @@ function renderQuestion(item, fragment, scopeLabel) {
     btn.addEventListener('click', () => {
       for (const b of list.querySelectorAll('button')) b.disabled = true;
       store.set(KEY.answer, { date: today(), id: idOf(item), choice: options[idx] });
-      answer(item, options[idx]);
+      answer(item, options[idx], scopeLabel);
     });
     li.append(btn);
     list.append(li);
@@ -150,6 +294,9 @@ async function boot() {
     fail('Tidak bisa memuat data. Sambungkan internet sekali, lalu buka lagi.');
     return;
   }
+  // The landing lede has done its job for the crawler; on a 360 dp screen it
+  // costs the options a line, so it goes as soon as the challenge renders.
+  show(el('lede'), false);
 
   const scope = index.shards[params.get('scope')] ? params.get('scope') : index.precache[0];
   const scopeLabel = scope === 'juz30' ? 'Juz 30' : scope;
@@ -213,7 +360,7 @@ async function boot() {
     el('fragment').textContent = fragment;
     show(el('question'), true);
     show(el('loading'), false);
-    answer(item, saved.choice);
+    answer(item, saved.choice, scopeLabel);
   } else {
     renderQuestion(item, fragment, scopeLabel);
   }

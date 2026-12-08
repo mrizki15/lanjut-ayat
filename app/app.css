@@ -49,6 +49,10 @@ html, body {
 }
 .scope { font-weight: 600; color: var(--fg); }
 
+/* Crawlable landing copy. It is in the HTML for crawlers and unfurlers; the app
+   hides it once a question renders, because at 360 dp it costs the options a line. */
+.lede { margin: 0; font-size: .82rem; line-height: 1.5; color: var(--dim); }
+
 .notice {
   margin: 0;
   padding: 8px 10px;
@@ -129,6 +133,19 @@ html, body {
 .verdict { margin: 0; font-size: .9rem; font-weight: 600; }
 .verdict.good { color: var(--good); }
 .verdict.bad { color: var(--bad); }
+
+.share {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #15171a;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 
 .answer-line {
   margin: 0;

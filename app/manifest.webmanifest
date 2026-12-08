@@ -1,7 +1,7 @@
 {
   "name": "Lanjut Ayat",
   "short_name": "Lanjut Ayat",
-  "description": "Satu soal sambung ayat setiap hari.",
+  "description": "Satu soal sambung ayat tiap hari.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",

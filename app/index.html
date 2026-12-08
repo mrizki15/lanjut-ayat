@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lanjut Ayat — tantangan harian</title>
-<meta name="description" content="Satu soal sambung ayat setiap hari. Pilih lanjutan ayat yang benar.">
+<meta name="description" content="Satu soal sambung ayat tiap hari: pilih lanjutan yang benar, jawabannya langsung terbuka. Gratis, tanpa akun.">
+<!-- Unfurlers read the raw HTML and never resolve a relative og:image, so both
+     the image URL and the description here are absolute and frozen by product. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lanjut Ayat">
+<meta property="og:description" content="Satu soal sambung ayat tiap hari: pilih lanjutan yang benar, jawabannya langsung terbuka. Gratis, tanpa akun.">
+<meta property="og:image" content="https://lanjutayat.pages.dev/og-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="Lanjut Ayat — kuis sambung ayat">
+<!-- summary_large_image, not summary: a square card centre-crops the name. -->
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0e0f11">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -18,6 +30,10 @@
     <span class="scope" id="scope-label">Lanjut Ayat</span>
     <span class="streak" id="streak-label"></span>
   </header>
+
+  <!-- Static, not injected: this is the only body copy a crawler or an unfurler
+       sees, and it is hidden as soon as a question renders (see app.js boot). -->
+  <p class="lede" id="lede">Lanjut Ayat adalah kuis sambung ayat harian, gratis dan tanpa akun. Tiap hari ada satu potongan ayat dengan empat pilihan lanjutan; jawaban benar langsung terbuka dengan nomor ayatnya, dan runtutanmu bertambah tiap hari kamu main.</p>
 
   <p class="notice" id="notice" hidden></p>
 

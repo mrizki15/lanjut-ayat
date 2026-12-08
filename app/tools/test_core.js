@@ -42,4 +42,12 @@ assert.deepEqual(Core.advanceStreak(null, '2026-12-08', '2026-12-07'),
 assert.equal(Core.dateStr(new Date(2026, 11, 8, 23, 30)), '2026-12-08');
 assert.equal(Core.dateStr(new Date(2026, 0, 1, 0, 5)), '2026-01-01');
 
+// The card's "Hari N" is a count of dates from the launch epoch, not of the
+// user's streak, and a clock set before the epoch must not print a day 0.
+assert.equal(Core.dayNumber('2026-12-08'), 1);
+assert.equal(Core.dayNumber('2026-12-09'), 2);
+assert.equal(Core.dayNumber('2027-01-01'), 25);
+assert.equal(Core.dayNumber('2026-12-01'), 1);
+assert.equal(Core.dayNumber('2027-03-01'), Core.dayNumber('2027-02-28') + 1); // no DST drift
+
 console.log('core: all checks passed');
