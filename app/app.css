@@ -92,6 +92,8 @@ html, body {
 
 .option {
   display: flex;
+  /* The badge leads an RTL line, so it belongs on the start (right) edge. */
+  flex-direction: row-reverse;
   align-items: center;
   gap: 8px;
   width: 100%;

@@ -87,6 +87,9 @@ function answer(item, chosenText) {
   box.append(note);
 
   show(box, true);
+  // The two foot notes describe the streak and the offline scope; they belong
+  // beside the result, and on the question state they cost the options a line.
+  for (const n of document.querySelectorAll('.foot .note')) show(n, true);
   renderStreak(streak.count, streak.reset);
   el('report').href = reportHref(item, chosenText);
   show(el('report'), true);
