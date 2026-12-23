@@ -1,5 +1,9 @@
-# Deep links the app resolves itself. Narrow: only these paths are rewritten,
-# so a missing asset still 404s instead of quietly returning the page.
+# Deep links the app resolves itself. /juz/* and /surah/* proxy to /index.html
+# and answer 200. /set cannot use that target: Pages canonicalises an
+# exact-path proxy to /index.html into a 308 to /, so /set proxies to / instead
+# and the arrival stays on /set (measured on a preview, 2026-12-23).
+# Narrowness is visible here, not on the wire: app/ has no 404.html, so Pages'
+# SPA fallback answers 200 text/html for an unlisted path too.
 /juz/*    /index.html  200
 /surah/*  /index.html  200
-/set      /index.html  200
+/set      /  200
