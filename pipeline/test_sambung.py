@@ -114,27 +114,61 @@ class AbsoluteJoin(unittest.TestCase):
         S.check_abs_range({1: {2}, 6236: {1}}, 6236)
 
 
-class JuzAndScopes(unittest.TestCase):
-    def test_partition(self):
+class JuzAndShards(unittest.TestCase):
+    """D15: one shard per juz, and the bucket geometry frozen inside the build."""
+
+    @classmethod
+    def setUpClass(cls):
         paths = S.ensure_vendor(S.load_pins())
-        verses, _ = S.load_verses(paths["text"])
-        abs_join = S.build_abs_join(verses)
-        juz_of = S.build_juz_of(abs_join)
-        self.assertEqual(len(juz_of), 6236)
-        self.assertEqual(sorted(set(juz_of)), list(range(1, 31)))
-        self.assertEqual(juz_of[0], 1)
-        self.assertEqual(juz_of[-1], 30)
-        juz30 = [i for i, j in enumerate(juz_of) if j == 30]
-        self.assertEqual(abs_join[juz30[0]], (78, 1))
+        cls.verses, _ = S.load_verses(paths["text"])
+        cls.abs_join = S.build_abs_join(cls.verses)
+        cls.juz_of = S.build_juz_of(cls.abs_join)
+
+    def test_partition(self):
+        self.assertEqual(len(self.juz_of), 6236)
+        self.assertEqual(sorted(set(self.juz_of)), list(range(1, 31)))
+        self.assertEqual(self.juz_of[0], 1)
+        self.assertEqual(self.juz_of[-1], 30)
+        juz30 = [i for i, j in enumerate(self.juz_of) if j == 30]
+        self.assertEqual(self.abs_join[juz30[0]], (78, 1))
         self.assertEqual(len(juz30), 564)
 
     def test_scope_ids_do_not_collide(self):
-        self.assertEqual(len(set(S.SCOPE_IDS)), len(S.SCOPE_IDS))
+        self.assertEqual(len(set(S.SCOPE_IDS)), 30)
+        self.assertEqual(S.SCOPE_IDS[0], "juz01")
+        self.assertEqual(S.SCOPE_IDS[-1], "juz30")
+        # The three retired bucket ids must never be reachable as a scope: an id
+        # that names both a bucket and a scope is how a user gets the wrong
+        # scope's question and nobody sees it. `juz30` is the one bucket that is
+        # also a scope, because that bucket holds exactly its own juz — keep
+        # that pair the only overlap.
+        retired = set(S.DISTRACTOR_SCOPES) - {"juz30"}
+        self.assertEqual(retired, {"juz01_05", "juz06_15", "juz16_29"})
+        self.assertFalse(retired & set(S.SCOPE_IDS))
+        self.assertTrue({"juz01_05", "juz06_15", "juz16_29"}.isdisjoint(S.SCOPE_IDS))
 
-    def test_juz30_item_is_tagged_both_juz30_and_all(self):
-        self.assertEqual(S.scopes_for(30), ["juz30", "all"])
-        self.assertEqual(S.scopes_for(16), ["juz16_29", "all"])
-        self.assertEqual(S.scopes_for(1), ["juz01_05", "all"])
+    def test_distractor_scope_is_the_frozen_bucket(self):
+        # Retired as a scope, still the pool rule (§8 rule 3). Changing this
+        # re-gates every item outside Juz 30 and voids the 100-item read.
+        self.assertEqual(S.distractor_scope(30), "juz30")
+        self.assertEqual(S.distractor_scope(1), "juz01_05")
+        self.assertEqual(S.distractor_scope(5), "juz01_05")
+        self.assertEqual(S.distractor_scope(6), "juz06_15")
+        self.assertEqual(S.distractor_scope(16), "juz16_29")
+        self.assertEqual(S.distractor_scope(29), "juz16_29")
+        for j in range(1, 31):
+            self.assertIn(S.distractor_scope(j), S.DISTRACTOR_SCOPES)
+
+    def test_surah_juz_map_covers_every_surah(self):
+        spans = S.surah_juz_map(self.verses, self.juz_of)
+        self.assertEqual(len(spans), 114)
+        self.assertEqual(spans["1"], [1])
+        self.assertEqual(spans["2"], [1, 2, 3])
+        self.assertEqual(spans["78"], [30])
+        self.assertEqual(spans["114"], [30])
+        self.assertEqual(sum(1 for v in spans.values() if len(v) == 1), 95)
+        self.assertEqual(sum(1 for v in spans.values() if len(v) == 2), 17)
+        self.assertEqual(sum(1 for v in spans.values() if len(v) == 3), 2)
 
 
 class Split(unittest.TestCase):
@@ -165,7 +199,7 @@ class Gates(unittest.TestCase):
                 {"text": "أ ص ع", "surah": 9, "ayah": 2, "similarity": "mutashabih"},
                 {"text": "أ ص", "surah": 9, "ayah": 3, "similarity": "fallback"},
             ],
-            "scope_tags": ["all"],
+            "juz": 2,
             "enabled": True,
         }
 
@@ -260,10 +294,11 @@ class Output(unittest.TestCase):
         it["_abs"] = 1
         self.assertEqual(
             list(S.public_item(it)),
-            ["surah", "ayah", "split_index", "correct_continuation",
-             "distractors", "scope_tags", "enabled"],
+            ["surah", "ayah", "juz", "split_index", "correct_continuation",
+             "distractors", "enabled"],
         )
         self.assertNotIn("id", S.public_item(it))
+        self.assertNotIn("scope_tags", S.public_item(it))
 
     def test_json_bytes_are_deterministic(self):
         a = S.jbytes({"b": 1, "a": "x"})
@@ -277,6 +312,19 @@ class Output(unittest.TestCase):
         self.assertEqual(v1, S.dataset_version("aa", "bb", cfg))
         self.assertNotEqual(v1, S.dataset_version("ab", "bb", cfg))
         self.assertNotEqual(v1, S.dataset_version("aa", "bb", dict(cfg, min_items_to_offer=11)))
+
+    def test_a_shard_scheme_change_rotates_the_version(self):
+        # R34: a pure re-shard leaves source, distractors and gate_config
+        # byte-identical, so the scheme has to be hashed or the cache name never
+        # changes and an installed client keeps the old shards forever.
+        cfg = S.GATE_CONFIG
+        before = S.dataset_version("aa", "bb", cfg)
+        old = S.SHARD_SCHEME
+        try:
+            S.SHARD_SCHEME = old + "-next"
+            self.assertNotEqual(before, S.dataset_version("aa", "bb", cfg))
+        finally:
+            S.SHARD_SCHEME = old
 
 
 class TailDistractors(unittest.TestCase):

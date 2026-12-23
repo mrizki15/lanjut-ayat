@@ -31,12 +31,34 @@ ITEMS_DIR = os.path.join(REPO, "items")
 AUDIT_DIR = os.path.join(REPO, "audit")
 
 # ---------------------------------------------------------------- contract §1
-SCOPE_IDS = ["juz30", "juz01_05", "juz06_15", "juz16_29", "all"]
+# One shard per juz (D15): `items/juz01.json` … `items/juz30.json`. Lowercase
+# and zero-padded, so the file name and the item's `juz` field cannot disagree
+# and no id can collide with a retired bucket name by accident.
+SCOPE_IDS = [f"juz{j:02d}" for j in range(1, 31)]
 PRECACHE = ["juz30"]
 
+# The retired bucket scope ids survive only here, build-internal. Contract §8
+# rule 3 draws distractors "same scope first"; freezing that pool is what makes
+# the re-shard a pure file rename — identical items, identical gate results,
+# identical audit sample (MR-32 §1.1, accepted as dataset-contract rev 6). This
+# is NOT a user scope and never reaches an emitted file.
+DISTRACTOR_SCOPES = ["juz01_05", "juz06_15", "juz16_29", "juz30"]
+
+# The juz gate (PRD D11, RAID R35). A shard is emitted for every juz so its
+# sample can be generated from one, but only an opened juz is offered, and
+# opening one is Rizki's read of its sample — never a build convenience.
+OPEN_JUZ = [30]
+
+# A build-schema field inside the version hash, so a shape change rotates
+# `dataset_version` and with it the service worker's cache name, even when
+# every input byte is unchanged (RAID R34, dataset-contract rev 6).
+SHARD_SCHEME = "per-juz/1"
+
 # Engineering Leader's numbers, contract §3. The index is the app's boot path,
-# so it gets a hard ceiling and the build asserts it.
-INDEX_MAX_BYTES = 4096
+# so it gets a hard ceiling and the build asserts it. Raised 4,096 → 8,192 by
+# contract rev 6: thirty juz entries alone measure 4,263 B, the old ceiling
+# would have failed mid-build.
+INDEX_MAX_BYTES = 8192
 
 # Juz boundaries. Not derivable from the text (the source carries no juz mark),
 # so it is a reference table — unlike the absolute-ayah join, which must be
@@ -239,18 +261,22 @@ def build_juz_of(abs_join):
     return juz_of
 
 
-def scopes_for(juz):
-    tags = []
+def distractor_scope(juz):
+    """The frozen distractor bucket a juz draws from (contract §8 rule 3, D15).
+
+    Named for the bucket, not the juz, because it is a distractor pool and not
+    a scope anybody can pick: two juz in one bucket share a pool no matter
+    which juz the item came from.
+    """
     if juz == 30:
-        tags.append("juz30")
+        return "juz30"
     if 1 <= juz <= 5:
-        tags.append("juz01_05")
+        return "juz01_05"
     if 6 <= juz <= 15:
-        tags.append("juz06_15")
+        return "juz06_15"
     if 16 <= juz <= 29:
-        tags.append("juz16_29")
-    tags.append("all")
-    return tags
+        return "juz16_29"
+    raise SystemExit(f"juz {juz}: no distractor scope")
 
 
 # ---------------------------------------------------------------- basmalah
@@ -459,10 +485,9 @@ def build_items(verses, abs_join, juz_of, relation, successors, cfg):
         if detokenize(tokens_by_abs[i]) != v["text"]:
             raise SystemExit(f"tokenizer does not round-trip {v['surah']}:{v['ayah']}")
 
-    scope_surahs = {s: set() for s in SCOPE_IDS}
+    scope_surahs = {s: set() for s in DISTRACTOR_SCOPES}
     for i, v in enumerate(verses):
-        for s in scopes_for(juz_of[i]):
-            scope_surahs[s].add(v["surah"])
+        scope_surahs[distractor_scope(juz_of[i])].add(v["surah"])
 
     env = {
         "cfg": cfg,
@@ -485,8 +510,8 @@ def build_items(verses, abs_join, juz_of, relation, successors, cfg):
         corr = tokens[split:]
         corr_text = detokenize(corr)
         iid = f"{v['surah']}:{v['ayah']}:{split}"
-        tags = scopes_for(juz_of[abs_no - 1])
-        scope = next(s for s in tags if s != "all")
+        juz = juz_of[abs_no - 1]
+        scope = distractor_scope(juz)
         distractors, fell_back = pick_tails(
             iid, abs_no, len(corr), corr_text, tokens[split - 1], scope, env
         )
@@ -495,14 +520,23 @@ def build_items(verses, abs_join, juz_of, relation, successors, cfg):
         items.append({
             "surah": v["surah"],
             "ayah": v["ayah"],
+            "juz": juz,
             "split_index": split,
             "correct_continuation": corr_text,
             "distractors": distractors,
-            "scope_tags": tags,
             "enabled": False,
             "_abs": abs_no,
         })
     return items, ineligible, fallbacks
+
+
+def surah_juz_map(verses, juz_of):
+    """surah -> the juz it spans, ascending. The one source the picker, the
+    question link and the set link resolve a surah through (contract §3)."""
+    spans = {}
+    for i, v in enumerate(verses):
+        spans.setdefault(v["surah"], set()).add(juz_of[i])
+    return {str(s): sorted(spans[s]) for s in sorted(spans)}
 
 
 def item_id(it):
@@ -581,7 +615,8 @@ def apply_gates(items, verses, cfg, successors):
 
 # ---------------------------------------------------------------- output
 def shard_items(items, scope):
-    return [it for it in items if scope in it["scope_tags"]]
+    juz = int(scope[3:])
+    return [it for it in items if it["juz"] == juz]
 
 
 def public_item(it):
@@ -589,16 +624,23 @@ def public_item(it):
     return {
         "surah": it["surah"],
         "ayah": it["ayah"],
+        "juz": it["juz"],
         "split_index": it["split_index"],
         "correct_continuation": it["correct_continuation"],
         "distractors": it["distractors"],
-        "scope_tags": it["scope_tags"],
         "enabled": it["enabled"],
     }
 
 
 def dataset_version(source_sha, distractors_sha, cfg):
-    payload = jbytes({"source": source_sha, "distractors": distractors_sha, "gate_config": cfg})
+    # `shards` is the point: the shape an item is cut into is part of the
+    # version, so moving from buckets to juz rotates it with no input change.
+    payload = jbytes({
+        "source": source_sha,
+        "distractors": distractors_sha,
+        "gate_config": cfg,
+        "shards": SHARD_SCHEME,
+    })
     return "d-" + sha256_bytes(payload)[:16]
 
 
@@ -608,7 +650,7 @@ def write_dataset(items, meta, cfg):
     attribution = meta["attribution"]
     ordered = sorted(items, key=item_id)
 
-    shards_meta, written = {}, []
+    juz_meta, written = [], []
     for scope in SCOPE_IDS:
         rows = [public_item(it) for it in shard_items(ordered, scope)]
         doc = {
@@ -621,12 +663,19 @@ def write_dataset(items, meta, cfg):
         path = os.path.join(ITEMS_DIR, name)
         with open(path, "wb") as f:
             f.write(data)
-        shards_meta[scope] = {
+        enabled = sum(1 for it in rows if it["enabled"])
+        juz_meta.append({
             "file": f"items/{name}",
+            # Two conditions, both in the build: Rizki's read (OPEN_JUZ) and the
+            # ten-item floor (contract §1). A client reading this cannot open a
+            # juz the build did not.
+            "open": int(scope[3:]) in OPEN_JUZ and enabled >= cfg["min_items_to_offer"],
+            "enabled": enabled,
+            # The 360×536 sweep has not been run; 0 is what is known, not a promise.
+            "excluded_by_fit": 0,
             "bytes": len(data),
-            "enabled_count": sum(1 for it in shard_items(ordered, scope) if it["enabled"]),
             "gzip_bytes": len(gzip.compress(data, 9, mtime=0)),
-        }
+        })
         written.append(path)
 
     index = {
@@ -635,7 +684,8 @@ def write_dataset(items, meta, cfg):
         "normalisation": meta["normalisation"],
         "attribution": attribution,
         "gate_config": cfg,
-        "shards": shards_meta,
+        "juz": juz_meta,
+        "surah_juz": meta["surah_juz"],
         "precache": PRECACHE,
     }
     data = jbytes(index)
@@ -645,6 +695,13 @@ def write_dataset(items, meta, cfg):
     if len(data) > INDEX_MAX_BYTES:
         raise SystemExit(f"index.json is {len(data)} bytes, over the {INDEX_MAX_BYTES}-byte ceiling (contract §3)")
     written.append(path)
+
+    # A retired bucket shard must not survive in the upload next to its
+    # replacement: the app never asks for it, so nobody would notice it was there.
+    keep = {"index.json"} | {f"{s}.json" for s in SCOPE_IDS}
+    for name in sorted(os.listdir(ITEMS_DIR)):
+        if name.endswith(".json") and name not in keep:
+            os.remove(os.path.join(ITEMS_DIR, name))
     return index, written
 
 
@@ -727,20 +784,28 @@ def verify(items_path, verses_path, distractors_path, cfg):
         bad("index.gate_config differs from the pipeline's GATE_CONFIG")
     if index["precache"] != PRECACHE:
         bad("index.precache differs from contract §4")
-    if set(index["shards"]) != set(SCOPE_IDS):
-        bad(f"index.shards keys {sorted(index['shards'])} != {SCOPE_IDS}")
+    if len(index["juz"]) != len(SCOPE_IDS):
+        bad(f"index.juz has {len(index['juz'])} entries, expected {len(SCOPE_IDS)}")
     n_index = os.path.getsize(os.path.join(items_path, "index.json"))
     if n_index > INDEX_MAX_BYTES:
         bad(f"index.json is {n_index} bytes, over {INDEX_MAX_BYTES}")
+    want_spans = {}
+    for i, v in enumerate(verses):
+        want_spans.setdefault(v["surah"], set()).add(juz_of[i])
+    if {int(k): v for k, v in index["surah_juz"].items()} != {s: sorted(j) for s, j in want_spans.items()}:
+        bad("index.surah_juz does not match the juz each surah spans in the source")
 
     seen_ids = set()
-    for scope in SCOPE_IDS:
-        path = os.path.join(REPO, index["shards"][scope]["file"])
+    for n, scope in enumerate(SCOPE_IDS, start=1):
+        entry = index["juz"][n - 1]
+        path = os.path.join(REPO, entry["file"])
+        if os.path.basename(entry["file"]) != f"{scope}.json":
+            bad(f"{scope}: index.juz entry {n} points at {entry['file']}")
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
-        if os.path.getsize(path) != index["shards"][scope]["bytes"]:
+        if os.path.getsize(path) != entry["bytes"]:
             bad(f"{scope}: byte size in index does not match the file")
-        if len(gzip.compress(open(path, "rb").read(), 9, mtime=0)) != index["shards"][scope]["gzip_bytes"]:
+        if len(gzip.compress(open(path, "rb").read(), 9, mtime=0)) != entry["gzip_bytes"]:
             bad(f"{scope}: gzip size in index does not match the file")
         items = doc["items"]
         if "notice" not in doc["attribution"]:
@@ -754,13 +819,15 @@ def verify(items_path, verses_path, distractors_path, cfg):
         for it in items:
             iid = item_id(it)
             seen_ids.add(iid)
-            if set(it) != {"surah", "ayah", "split_index", "correct_continuation", "distractors", "scope_tags", "enabled"}:
+            if set(it) != {"surah", "ayah", "juz", "split_index", "correct_continuation", "distractors", "enabled"}:
                 bad(f"{iid}: field set {sorted(it)} is not dataset-contract §2")
                 continue
             sa = (it["surah"], it["ayah"])
             if sa not in where:
                 bad(f"{iid}: ayah {sa} is not in the source")
                 continue
+            if it["juz"] != n or it["juz"] != juz_of[where[sa] - 1]:
+                bad(f"{iid}: juz {it['juz']} in {scope}.json, source says {juz_of[where[sa] - 1]}")
             text = verses[where[sa] - 1]["text"]
             tokens = tokenize(text)
             split = it["split_index"]
@@ -777,8 +844,6 @@ def verify(items_path, verses_path, distractors_path, cfg):
                     f"(first difference at byte {first}, U+{ord(text[first:first + 1] or ' '):04X})"
                 )
                 continue
-            if it["scope_tags"] != scopes_for(juz_of[where[sa] - 1]):
-                bad(f"{iid}: scope_tags {it['scope_tags']} wrong for its juz")
             corr_tokens = tokenize(it["correct_continuation"])
             seen_dsa = set()
             for d in it["distractors"]:
@@ -813,8 +878,8 @@ def verify(items_path, verses_path, distractors_path, cfg):
             if is_enabled(it, fails, cfg) != bool(it["enabled"]):
                 bad(f"{iid}: enabled={it['enabled']} but gates say {fails or 'pass'}")
             enabled += 1 if it["enabled"] else 0
-        if enabled != index["shards"][scope]["enabled_count"]:
-            bad(f"{scope}: enabled count {enabled} != index {index['shards'][scope]['enabled_count']}")
+        if enabled != entry["enabled"]:
+            bad(f"{scope}: enabled count {enabled} != index {entry['enabled']}")
 
     # A correction naming no shipped id retires nothing and hides a typo in a map
     # nobody re-reads, while the report it answers stays open in the inbox.
@@ -871,43 +936,45 @@ def shape_report(items, verses):
 
 def counts_report(items, verses, juz_of, fallbacks):
     per_juz = {j: [0, 0, 0] for j in range(1, 31)}
-    per_scope = {s: [0, 0, 0] for s in SCOPE_IDS}
-    tags = {s: {"mutashabih": 0, "fallback": 0} for s in SCOPE_IDS}
+    # The distractor tags are counted against the frozen bucket the distractors
+    # came from, not against a user scope: `juz16_29` is retired from the UI and
+    # this table is the only place its name still means anything.
+    tags = {s: {"mutashabih": 0, "fallback": 0} for s in DISTRACTOR_SCOPES}
     by_rule = {r: 0 for r in GATE_RULES}
     for it in items:
         j = juz_of[it["_abs"] - 1]
         per_juz[j][0] += 1
         per_juz[j][1 if it["enabled"] else 2] += 1
-        for scope in it["scope_tags"]:
-            per_scope[scope][0] += 1
-            per_scope[scope][1 if it["enabled"] else 2] += 1
-            if it["enabled"]:
-                for d in it["distractors"]:
-                    tags[scope][d["similarity"]] += 1
+        if it["enabled"]:
+            for d in it["distractors"]:
+                tags[distractor_scope(j)][d["similarity"]] += 1
         for r in it["_fails"]:
             by_rule[r] += 1
 
     shape = shape_report(items, verses)
-    fallback_by_scope = {s: 0 for s in SCOPE_IDS}
+    fallback_by_scope = {s: 0 for s in DISTRACTOR_SCOPES}
     for _, scope in fallbacks:
         fallback_by_scope[scope] += 1
 
-    lines = ["| juz | generated | enabled | disabled |", "|---|---|---|---|"]
+    lines = ["| juz | generated | enabled | disabled | mutashabih | fallback | offered |",
+             "|---|---|---|---|---|---|---|"]
+    thin = []
     for j in range(1, 31):
         g, e, d = per_juz[j]
-        lines.append(f"| {j} | {g} | {e} | {d} |")
-    lines += ["", "| scope | generated | enabled | disabled | mutashabih | fallback | out-of-scope fallback items | offered |",
-              "|---|---|---|---|---|---|---|---|"]
-    thin = []
-    for s in SCOPE_IDS:
-        g, e, d = per_scope[s]
         offered = "yes" if e >= GATE_CONFIG["min_items_to_offer"] else "NO (<10)"
         if e < GATE_CONFIG["min_items_to_offer"]:
-            thin.append(s)
+            thin.append(f"juz{j:02d}")
         lines.append(
-            f"| `{s}` | {g} | {e} | {d} | {tags[s]['mutashabih']} | {tags[s]['fallback']} "
-            f"| {fallback_by_scope[s]} | {offered} |"
+            f"| {j} | {g} | {e} | {d} | {tags[distractor_scope(j)]['mutashabih']} "
+            f"| {tags[distractor_scope(j)]['fallback']} | {offered} |"
         )
+    lines += ["", "| distractor bucket | generated | enabled | disabled | out-of-bucket fallback items |",
+              "|---|---|---|---|---|"]
+    for s in DISTRACTOR_SCOPES:
+        g = sum(per_juz[j][0] for j in range(1, 31) if distractor_scope(j) == s)
+        e = sum(per_juz[j][1] for j in range(1, 31) if distractor_scope(j) == s)
+        d = sum(per_juz[j][2] for j in range(1, 31) if distractor_scope(j) == s)
+        lines.append(f"| `{s}` | {g} | {e} | {d} | {fallback_by_scope[s]} |")
     lines += ["", "| gate rule | items disabled |", "|---|---|"]
     for r in GATE_RULES:
         lines.append(f"| `{r}` | {by_rule[r]} |")
@@ -924,7 +991,6 @@ def counts_report(items, verses, juz_of, fallbacks):
     ]
     return {
         "per_juz": per_juz,
-        "per_scope": per_scope,
         "tags": tags,
         "by_rule": by_rule,
         "thin_scopes": thin,
@@ -973,6 +1039,7 @@ def main():
             "sha256": pins["text"]["sha256"],
         },
         "normalisation": normalisation,
+        "surah_juz": surah_juz_map(verses, juz_of),
         "attribution": {
             "notice": notice,
             "license_url": pins["text"]["license_url"],
@@ -999,9 +1066,9 @@ def main():
     print("\n".join(counts["markdown"]))
     print()
     print(f"index       {os.path.getsize(os.path.join(ITEMS_DIR, 'index.json'))} bytes (ceiling {INDEX_MAX_BYTES})")
-    for scope in SCOPE_IDS:
-        s = index["shards"][scope]
-        print(f"  {scope:10} {s['bytes']:>9} b  gzip {s['gzip_bytes']:>8} b  enabled {s['enabled_count']}")
+    for n, s in enumerate(index["juz"], start=1):
+        print(f"  juz{n:02d}      {s['bytes']:>9} b  gzip {s['gzip_bytes']:>8} b  "
+              f"enabled {s['enabled']:>4}  {'open' if s['open'] else 'locked'}")
     if counts["thin_scopes"]:
         print(f"\nNOT OFFERED (<{cfg['min_items_to_offer']} enabled): " + ", ".join(counts["thin_scopes"]))
     print(f"audit       {audit_n} items -> {os.path.relpath(audit_path, REPO)}")

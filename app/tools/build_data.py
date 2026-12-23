@@ -37,7 +37,8 @@ def main() -> int:
 
     failures = []
     total = 0
-    for scope, meta in index["shards"].items():
+    for n, meta in enumerate(index["juz"], start=1):
+        scope = f"juz{n:02d}"
         shutil.copyfile(os.path.join(ROOT, meta["file"]), os.path.join(OUT, f"{scope}.json"))
         shard = json.load(open(os.path.join(OUT, f"{scope}.json"), encoding="utf-8"))
         frags = {}
@@ -62,6 +63,15 @@ def main() -> int:
             json.dump(frags, fh, ensure_ascii=False, separators=(",", ":"))
         total += len(frags)
         print(f"{scope:9s} {len(frags):5d} fragments  {os.path.getsize(os.path.join(OUT, 'frag', f'{scope}.json')):7d} bytes")
+
+    # Retired shard files must not survive in the staged tree: the app never
+    # asks for them, so a leftover bucket or `all.json` would ship silently and
+    # keep the old payload in the upload.
+    keep = {"index.json"} | {f"juz{n:02d}.json" for n in range(1, 31)}
+    for d in (OUT, os.path.join(OUT, "frag")):
+        for name in os.listdir(d):
+            if name.endswith(".json") and name not in keep:
+                os.remove(os.path.join(d, name))
 
     if failures:
         print("SPLIT VERIFICATION FAILED")

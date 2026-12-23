@@ -3,66 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lanjut Ayat — tantangan harian</title>
-<meta name="description" content="Satu soal sambung ayat tiap hari: pilih lanjutan yang benar, jawabannya langsung terbuka. Gratis, tanpa akun.">
+<title>Lanjut Ayat — latihan sambung ayat per juz</title>
+<meta name="description" content="Pilih juz atau surah yang kamu hafal, lalu latihan sambung ayat tanpa batas: satu potongan ayat, empat pilihan lanjutan, jawabannya langsung terbuka. Gratis, tanpa akun.">
 <!-- Unfurlers read the raw HTML and never resolve a relative og:image, so both
      the image URL and the description here are absolute and frozen by product. -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Lanjut Ayat">
-<meta property="og:description" content="Satu soal sambung ayat tiap hari: pilih lanjutan yang benar, jawabannya langsung terbuka. Gratis, tanpa akun.">
+<meta property="og:description" content="Pilih juz atau surah yang kamu hafal, lalu latihan sambung ayat tanpa batas. Gratis, tanpa akun.">
 <meta property="og:url" content="https://lanjutayat.my.id/">
 <meta property="og:image" content="https://lanjutayat.my.id/og-1200x630.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/png">
-<meta property="og:image:alt" content="Lanjut Ayat — kuis sambung ayat">
+<meta property="og:image:alt" content="Lanjut Ayat — latihan sambung ayat">
 <!-- summary_large_image, not summary: a square card centre-crops the name. -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0e0f11">
 <link rel="canonical" href="https://lanjutayat.my.id/">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png" type="image/png">
-<link rel="preload" href="fonts/amiri-quran-subset.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="preload" href="/fonts/amiri-quran-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
 <main id="app" aria-live="polite">
 
   <header class="bar">
-    <span class="scope" id="scope-label">Lanjut Ayat</span>
-    <span class="streak" id="streak-label"></span>
+    <span class="scope" id="scope-strip">Lanjut Ayat</span>
+    <button type="button" class="link" id="change" hidden>Ganti</button>
   </header>
 
   <!-- Static, not injected: this is the only body copy a crawler or an unfurler
-       sees, and it is hidden as soon as a question renders (see app.js boot). -->
-  <p class="lede" id="lede">Lanjut Ayat adalah kuis sambung ayat harian, gratis dan tanpa akun. Tiap hari ada satu potongan ayat dengan empat pilihan lanjutan; jawaban benar langsung terbuka dengan nomor ayatnya, dan runtutanmu bertambah tiap hari kamu main.</p>
+       sees, and it is hidden as soon as the picker or a question renders. -->
+  <p class="lede" id="lede">Lanjut Ayat adalah latihan sambung ayat untuk penghafal: pilih juz atau surah yang kamu hafal, lalu jawab potongan ayat dengan empat pilihan lanjutan tanpa batas. Jawaban benar langsung terbuka dengan nomor ayatnya. Gratis, tanpa akun.</p>
 
   <p class="notice" id="notice" hidden></p>
+  <p class="notice" id="update" hidden></p>
+
+  <section class="picker" id="picker" hidden>
+    <div class="juz-grid" id="juz-grid" role="group" aria-label="Pilih juz"></div>
+    <p class="counts" id="counts"></p>
+    <label class="search">
+      <span class="sr">Cari surah</span>
+      <input id="surah-q" type="search" autocomplete="off" placeholder="Cari surah — nama atau nomor">
+    </label>
+    <ul class="surahs" id="surah-list"></ul>
+    <button type="button" class="primary" id="start" disabled>Mulai latihan</button>
+  </section>
 
   <section class="question" id="question" hidden>
     <p class="fragment ar" id="fragment" dir="rtl" lang="ar"></p>
   </section>
 
   <section class="answers" id="answers" hidden>
-    <p class="prompt">Lanjutannya?</p>
+    <p class="prompt" id="prompt">Lanjutannya?</p>
     <ol class="options" id="options"></ol>
   </section>
 
   <section class="feedback" id="feedback" hidden></section>
 
-  <p class="loading" id="loading">Memuat soal…</p>
+  <p class="loading" id="loading">Memuat…</p>
 
-  <footer class="foot">
+  <footer class="foot" id="foot">
     <a id="report" href="#" hidden>Laporkan soal ini</a>
     <a id="suggest" href="#">Kirim saran</a>
+    <button type="button" class="link" id="share-set" hidden>Bagikan set</button>
+    <p class="ver" id="ver" hidden></p>
     <p class="credit">Teks Al-Qur'an: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil Project</a> · CC BY 3.0</p>
-    <p class="note" hidden>Runtutan disimpan di perangkat ini saja — menghapus data situs akan menghapusnya.</p>
-    <p class="note" hidden>Juz 30 bisa dimainkan tanpa koneksi setelah kunjungan pertama; juz lain butuh koneksi sekali.</p>
+    <p class="note">Juz 30 bisa dimainkan tanpa koneksi setelah kunjungan pertama; juz lain butuh koneksi sekali.</p>
   </footer>
 
 </main>
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script src="/core.js"></script>
+<script src="/surahs.js"></script>
+<script src="/app.js"></script>
 <!-- The only measurement in the product (PRD §9). Cookie-free: it sets no cookie
      and writes no storage, so there is nothing to consent to (PRD §7). It reports
      visits, page views, load time and Core Web Vitals — no in-product action. The

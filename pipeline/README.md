@@ -16,7 +16,7 @@ build needs no network. If a vendor file is missing, the pipeline fetches it onc
 from the URL pinned in `pins.json` and refuses to run on any hash mismatch.
 
 ```
-python3 -m unittest discover -s pipeline -v     # 43 tests, no network
+python3 -m unittest discover -s pipeline -v     # 45 tests, no network
 python3 pipeline/spike_step0.py                 # M1 Step 0 go/no-go evidence
 ```
 
@@ -24,8 +24,8 @@ python3 pipeline/spike_step0.py                 # M1 Step 0 go/no-go evidence
 
 | Path | What | Committed? |
 |---|---|---|
-| `items/index.json` | scope table, gate config, attribution, `source.sha256` | no |
-| `items/<scope>.json` | one shard per scope, all items (enabled and disabled) | no |
+| `items/index.json` | `juz` table (30 entries), `surah_juz` map, `precache`, gate config, attribution, `source.sha256` | no |
+| `items/juz01..30.json` | one shard per juz, all items (enabled and disabled) | no |
 | `audit/audit-100.md` | seeded 100-item human-readable sample | no |
 
 `items/` and `audit/` are build output and gitignored: the build is the artifact,
@@ -55,17 +55,20 @@ verification proves `fragment + " " + continuation` equals the source bytes.
 
 ## Contract notes
 
-- An item is exactly `dataset-contract.md` §2: `surah, ayah, split_index,
-  correct_continuation, distractors[3]{text,surah,ayah,similarity}, scope_tags,
-  enabled`. No extra field, no stored id.
+- An item is exactly `dataset-contract.md` §2: `surah, ayah, split_index, juz,
+  correct_continuation, distractors[3]{text,surah,ayah,similarity}, enabled`. No
+  extra field, no stored id. `juz` is the item's juz; the distractor bucket
+  (`DISTRACTOR_SCOPES`, `distractor_scope(juz)`) is build-internal and never
+  published — the retired `scope_tags` field is gone.
 - `id = "{surah}:{ayah}:{split_index}"` is derived, never written.
 - **Consumers must sort ids as strings, not parse them.** `100:10:2` sorts before
   `99:1:2`. The shards are already in that order; anything that re-sorts must use
   the same comparison or it will disagree with the build.
 - One item per eligible ayah. 605 ayat are too short to split and are absent, not
   disabled.
-- Shards contain enabled *and* disabled items; `index.shards[scope].enabled_count`
-  is the number the app may offer. M2 filters on `enabled`.
+- Shards contain enabled *and* disabled items; `index.juz[n-1].enabled` (0-based,
+  index + 1 = juz) is the number the app may offer, and `index.juz[n-1].open` is the
+  gate. The app filters on `enabled`.
 - The basmalah is detected structurally — the base-letter skeleton of a verse's
   first four tokens compared against 1:1's own first four — never by a literal.
   That is what makes the two spellings (shadda in 95 and 97, none elsewhere) and

@@ -1,8 +1,8 @@
-// Pure selection and streak arithmetic — no DOM, so it can be tested with node.
+// Pure selection arithmetic — no DOM, so it can be tested with node.
 // The two rules that matter: ids sort lexicographically as strings (a shard is
-// emitted that way, and parsing them as integers would silently change
-// everyone's question of the day), and a streak only advances on a calendar day
-// that follows the last one.
+// emitted that way, and parsing them as integers would reorder any list built
+// from them), and two devices opening the same link see the same items in the
+// same order, because that order is a pure function of the id and the link.
 (function (root) {
   const idOf = (it) => `${it.surah}:${it.ayah}:${it.split_index}`;
 
@@ -17,11 +17,8 @@
 
   const byId = (a, b) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : 0);
 
-  function dateStr(d) {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  // Same option order on every device for the same item, so a score is comparable.
+  // Same option order on every device for the same item: the shareable link
+  // for a question carries no result, so the options themselves have to match.
   function seededOrder(n, seed) {
     const a = Array.from({ length: n }, (_, i) => i);
     for (let i = n - 1; i > 0; i--) {
@@ -31,32 +28,20 @@
     return a;
   }
 
-  const selectIndex = (scope, day, n) => fnv1a(`${scope}\n${day}`) % n;
-
-  // Day 1 is the day the daily challenge launched. The number comes from the
-  // local date, not from anything the user has done, so two cards from the same
-  // day carry the same "Hari N" and the PRD's screen ("Hari 12 · runtutan 7")
-  // can show a larger day than the streak. A device whose clock is before the
-  // epoch still reads Hari 1 rather than a negative.
-  //
-  // The value is Rizki's to name at go-live (RAID R18) and is never the build
-  // date: a card printed on launch morning must read Hari 1, not the age of the
-  // repository. Exported so the test checks dayNumber() against the same
-  // constant the app reads, whatever date is set here.
-  const EPOCH = '2026-12-16';
-  function dayNumber(day, epoch = EPOCH) {
-    const utc = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
-    return Math.max(1, Math.round((utc(day) - utc(epoch)) / 86400000) + 1);
+  // The set link's order: rank each item by a hash of (seed, id), then take the
+  // first `n`. Sorting by id first means the input's order cannot leak in, so
+  // the same (seed, scope, n) yields the same items in the same order wherever
+  // the shards were loaded from — no date, no clock, no server (PRD D18).
+  function seededSet(items, seed, n) {
+    return items
+      .slice()
+      .sort(byId)
+      .map((it) => ({ it, rank: fnv1a(`${seed}|${idOf(it)}`) }))
+      .sort((a, b) => a.rank - b.rank || byId(a.it, b.it))
+      .slice(0, n)
+      .map((r) => r.it);
   }
 
-  // `prevDay` is the calendar day before `day`; anything older is a missed day.
-  function advanceStreak(streak, day, prevDay) {
-    const s = streak || { last: null, count: 0 };
-    if (s.last === day) return { last: day, count: s.count, reset: false };
-    if (s.last === prevDay) return { last: day, count: s.count + 1, reset: false };
-    return { last: day, count: 1, reset: s.count > 0 };
-  }
-
-  root.Core = { idOf, fnv1a, byId, dateStr, seededOrder, selectIndex, advanceStreak, dayNumber, EPOCH };
+  root.Core = { idOf, fnv1a, byId, seededOrder, seededSet };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 @font-face {
   font-family: 'Amiri Quran';
-  src: url('fonts/amiri-quran-subset.woff2') format('woff2');
+  src: url('/fonts/amiri-quran-subset.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
@@ -88,6 +88,124 @@ html, body {
 
 .fragment { font-size: 1.35rem; max-width: 100%; }
 
+/* Picker. 30 cells × 6 columns at 360 dp: the lock caption wraps to two lines
+   ("belum" / "dibuka") because a 49 px cell cannot hold it on one. The grid has
+   to end on the first screen at 360×536 — the footer may scroll, the cells may not. */
+.picker { display: flex; flex-direction: column; gap: 10px; }
+.juz-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #15171a;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.cell .num { font-size: .95rem; font-weight: 600; line-height: 1.1; }
+.cell .sub { font-size: .56rem; line-height: 1.1; color: var(--dim); text-align: center; }
+.cell[aria-pressed="true"] { border-color: var(--good); background: #17231c; }
+.cell:disabled { opacity: .5; cursor: default; }
+
+.counts { margin: 0; font-size: .78rem; color: var(--dim); }
+
+.search { display: block; }
+.search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #15171a;
+  color: var(--fg);
+  font: inherit;
+  font-size: .9rem;
+}
+.search input::placeholder { color: var(--dim); }
+
+.surahs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 38vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+.surah {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.surah[aria-pressed="true"] { background: #17231c; }
+.surah:disabled { opacity: .5; cursor: default; }
+.surah .snum { font-size: .75rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.surah .sname { font-size: .9rem; }
+.surah .sjuz { font-size: .68rem; color: var(--dim); }
+
+.primary {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--good);
+  border-radius: 10px;
+  background: #17231c;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Opaque, not opacity: the sticky button sits over the surah list and a
+   translucent one lets the rows read through it. */
+.primary:disabled { border-color: var(--line); background: #15171a; color: var(--dim); cursor: default; }
+/* At 360×536 the picker is taller than the screen; the one action has to stay
+   reachable without scrolling to the bottom of 114 surahs. */
+#start { position: sticky; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 1; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #15171a;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.actions .primary { border-color: var(--good); background: #17231c; font-weight: 600; }
+.link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .answers { flex: 0 0 auto; }
 
 .prompt { margin: 0 0 8px; font-size: .82rem; color: var(--dim); }
@@ -134,19 +252,6 @@ html, body {
 .verdict.good { color: var(--good); }
 .verdict.bad { color: var(--bad); }
 
-.share {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #15171a;
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .answer-line {
   margin: 0;
   padding: 10px 12px;
@@ -171,7 +276,8 @@ html, body {
 .foot p { margin: 0; }
 .foot a { color: var(--fg); }
 .note { font-size: .78rem; color: var(--dim); line-height: 1.45; }
-#report, #suggest { align-self: flex-start; font-size: .8rem; }
+#report, #suggest, #share-set { align-self: flex-start; font-size: .8rem; }
+.ver { font-size: .72rem; color: var(--dim); }
 
 .loading { color: var(--dim); font-size: .85rem; margin: auto; }
 .error { color: var(--fg); font-size: .9rem; margin: auto; text-align: center; line-height: 1.5; }

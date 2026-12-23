@@ -1,7 +1,7 @@
 {
   "name": "Lanjut Ayat",
   "short_name": "Lanjut Ayat",
-  "description": "Satu soal sambung ayat tiap hari.",
+  "description": "Latihan sambung ayat per juz, tanpa batas.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",

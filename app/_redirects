@@ -1,0 +1,5 @@
+# Deep links the app resolves itself. Narrow: only these paths are rewritten,
+# so a missing asset still 404s instead of quietly returning the page.
+/juz/*    /index.html  200
+/surah/*  /index.html  200
+/set      /index.html  200
