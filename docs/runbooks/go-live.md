@@ -13,7 +13,7 @@ Opening another juz is Rizki's call. The whole change is the constant:
 
 ```sh
 cd ~/Projects/sambung-ayat
-# pipeline/sambung.py → OPEN_JUZ = [30, 29]   (add the juz whose sample is read)
+# pipeline/sambung.py → OPEN_JUZ = [30, 29]   (add the juz whose sample is read and whose fit is swept)
 python3 pipeline/sambung.py
 python3 -m unittest discover -s pipeline
 ```
@@ -22,6 +22,13 @@ Two conditions decide `open` in `index.json`, both in the build: the juz is in `
 and it has at least `min_items_to_offer` (10) enabled items. The build prints `open` or
 `locked` per juz, and `NOT OFFERED (<10)` for a juz below the floor — below the floor it
 stays locked whatever the list says.
+
+A third condition is not in the build at all: the 360×536 fit sweep (RAID R35). Opening
+any juz beyond 30 needs that sweep re-measured for that juz, and it cannot be produced —
+the per-item fit exclusions cannot be produced from the pipeline today, and per juz they
+were never recorded. Today's 360×536 verdict on Juz 30 rests on a 30-question sample of
+its 249 enabled items. The full sweep needs browser automation, which is unapproved
+(R35's blocker row), so **no juz beyond 30 opens today**, whatever `OPEN_JUZ` says.
 
 The served index is the only place the gate has to be right: the picker reads `open`
 from `/data/index.json`, renders a locked juz disabled with `belum dibuka`, and `/juz/<n>`
@@ -61,27 +68,37 @@ several page views.
 
 **What it cannot produce.** It has no custom events and no UTM support, and it does not
 log query strings (<https://developers.cloudflare.com/web-analytics/faq/>). Read against
-PRD §6:
+PRD v0.8 §6, whose measured metrics are **Practice visits per day** (primary) and
+**Scope page views**, **Referrer hosts**, **Reports per 1,000 practice visits** and
+**Infaq taps and dismissals** (secondary):
 
-| PRD §6 | Produced? | Why |
+| PRD v0.8 §6 | Produced? | Why |
 |---|---|---|
-| **Share → new visitor** (primary) | **No, not as a join** | A share tap is an in-product action and the beacon takes no events. A WhatsApp or Telegram tap usually arrives with no referer at all, so it is indistinguishable from a typed visit and lands in *direct*. You can see visit volume and referer hosts; you cannot say which visit came from a set link, nor count the links. |
-| **D2 return** | **No** | No cohort or returning-visitor metric, and no identifier to join one day's visit to another's. |
-| **7-day return** | **No** | Nothing is kept across sessions except the picker selection, and it is never sent anywhere. |
-| **Practice sessions per returning user per week** | **No** | Same as D2; practice is the whole product now, and a session is an in-product action the beacon cannot see. |
-| **Scope adoption** | **No** | Choosing a scope is an in-product action; no event path exists. |
-| **Infaq tap rate, by rung** | **No** | No custom events; infaq is deferred anyway (PRD v0.3). |
-| **Dismissals per user** | **No** | Same reason. |
-| **Answer accuracy** | **No** | Same reason. |
+| **Practice visits per day** (primary) | **Partly — page views on the practice paths** | The practice surface is path-based by requirement: `/juz/<n>` and `/surah/<n>` are their own paths (`app/_redirects`), so a visit that opened the drill shows up as page views on them. Read it as usage, not as unique learners: there is no visitor identifier, so one person twice and two people once are the same number. |
+| **Scope page views** | **Yes — page views by *Path*** | *Path* is a documented dimension and each scope is its own path, so the per-juz and per-surah read is direct. This decides where the next audit read goes. |
+| **Referrer hosts** | **Yes — the *Referer (host)* dimension** | Documented, so the channel list (search, direct and teacher links) is readable as it stands. |
+| **Reports per 1,000 practice visits** | **Half — the numerator is the report mail, not the beacon** | A report is an e-mail to the queue (see `correct-a-reported-item.md`); the beacon sees no in-product action. The number is countable by hand: count the report mails, divide by the practice visits the beacon does give. |
+| **Infaq taps and dismissals** | **No** | No custom events, so a tap or a dismissal is invisible unless the QRIS surface makes it a path change — and the QRIS surface is not shipped. Read manually and say so. |
 
-Two consequences, stated rather than worked around:
+PRD v0.8 §6's six **unmeasured** metrics stay unmeasured here and are not to be
+estimated: **D7 return**, **questions answered**, **answer accuracy**, **per-user
+practice adoption**, **share → visitor**, and **which set a shared link carried**. An
+arrival on `/set` is a countable page view; the seed and the scope inside its query
+string are not — the beacon logs no query strings.
 
-1. The beacon answers **"did anyone come, from where, and how fast did it load"**. It
-   answers nothing about what a visitor did once the page loaded.
-2. PRD §6's primary metric and two of its decision rules (the 20-card kill rule; the
-   cadence rule) need a number this instrument cannot produce. Only a first-party event
-   path can — a Pages Function writing to KV/D1, or Zaraz with a custom event — which is
-   new work and a product decision, not a configuration change.
+Three consequences, stated rather than worked around:
+
+1. The beacon answers **"did anyone come, from where, which scope did they open, and how
+   fast did it load"**. It answers nothing about what a visitor did once a question was
+   on screen: no option tapped, no answer given, no return counted.
+2. Of PRD v0.8 §6's decision rules, **Too easy or too hard** cannot be read from this
+   instrument at all — the rule itself sends you to the audit sample and the reports —
+   and **Cadence** only works if the QRIS surface makes taps countable, otherwise it is
+   a manual read. **No audience**, **One scope dominates** and **Weak items** read off
+   practice visits, scope page views and reports per 1,000 practice visits; **No
+   launch-date rescue** needs no metric. A rule that does need an event path needs a
+   first-party one — a Pages Function writing to KV/D1, or Zaraz with a custom event —
+   which is new work and a product decision, not a configuration change.
 3. No number here is a proxy for a §6 number. Visit counts are visit counts.
 
 The readout page that would display any of this is deliberately out of M7 (it is
@@ -113,8 +130,12 @@ for p in /juz/29 /surah/67 '/set?s=k7q2&scope=juz30&n=10&v=x'; do
   curl -sI "https://lanjutayat.my.id$p" | grep -iE '^(HTTP|content-type)'   # 200 + text/html
   curl -s  "https://lanjutayat.my.id$p" | grep -c 'id="juz-grid"'           # 1
 done
-# and the rewrites are narrow: an unlisted path is a 404, not the app
-curl -sI https://lanjutayat.my.id/nope | head -1     # expect 404
+# the rewrites are narrow in the repo, not on the wire: the live origin answers
+# 200 text/html for an unlisted path too — there is no 404.html in app/, so Pages
+# falls back to the app (verified 2026-12-23), and an unlisted-path status proves
+# nothing either way. The narrowing is visible only here:
+grep -vE '^\s*(#|$)' app/_redirects
+# expect exactly three rules: /juz/*, /surah/*, /set → /index.html 200
 
 # the pre-rename project is not the product any more
 curl -sI https://sambung-ayat-9m3.pages.dev/   # expect 301 + location: https://lanjutayat.my.id/

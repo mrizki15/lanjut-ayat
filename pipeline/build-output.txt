@@ -1,68 +1,103 @@
 source      sha256 572be0ab4af19599b34bfc55bc558f21fd90ba95483e8962da6e78041c9cf610  (1546968 bytes)
             normalisation observed: mixed (5782/6236 verses are not NFC)
 distractors cc8b33473db519c0  CC0  1348 entries -> 2720 pairs
-dataset     d-c9a76b604c21d3e6
+dataset     d-8fe15a65265f475e
 ayat        6236 total, 5631 eligible, 605 too short to split
-items       5631 generated, 3923 enabled, 1708 disabled
-gates       distractor_count=23, length_chars=362, similarity=1471, pause_mark=2
+items       5631 generated, 4708 enabled, 923 disabled
+gates       length_chars=15, similarity=909, pause_mark=2
+corrections 0 item(s) retired by report
 
-| juz | generated | enabled | disabled |
-|---|---|---|---|
-| 1 | 144 | 97 | 47 |
-| 2 | 111 | 67 | 44 |
-| 3 | 125 | 76 | 49 |
-| 4 | 131 | 81 | 50 |
-| 5 | 123 | 86 | 37 |
-| 6 | 110 | 68 | 42 |
-| 7 | 149 | 97 | 52 |
-| 8 | 141 | 100 | 41 |
-| 9 | 157 | 102 | 55 |
-| 10 | 127 | 84 | 43 |
-| 11 | 151 | 98 | 53 |
-| 12 | 169 | 117 | 52 |
-| 13 | 154 | 100 | 54 |
-| 14 | 220 | 167 | 53 |
-| 15 | 184 | 119 | 65 |
-| 16 | 253 | 174 | 79 |
-| 17 | 190 | 141 | 49 |
-| 18 | 200 | 137 | 63 |
-| 19 | 301 | 232 | 69 |
-| 20 | 169 | 114 | 55 |
-| 21 | 173 | 119 | 54 |
-| 22 | 163 | 115 | 48 |
-| 23 | 319 | 243 | 76 |
-| 24 | 173 | 131 | 42 |
-| 25 | 232 | 169 | 63 |
-| 26 | 183 | 132 | 51 |
-| 27 | 312 | 209 | 103 |
-| 28 | 137 | 91 | 46 |
-| 29 | 317 | 227 | 90 |
-| 30 | 313 | 230 | 83 |
-
-| scope | generated | enabled | disabled | mutashabih | fallback | offered |
+| juz | generated | enabled | disabled | mutashabih | fallback | offered |
 |---|---|---|---|---|---|---|
-| `juz30` | 313 | 230 | 83 | 1 | 689 | yes |
-| `juz01_05` | 634 | 407 | 227 | 36 | 1185 | yes |
-| `juz06_15` | 1562 | 1052 | 510 | 114 | 3042 | yes |
-| `juz16_29` | 3122 | 2234 | 888 | 160 | 6542 | yes |
-| `all` | 5631 | 3923 | 1708 | 311 | 11458 | yes |
+| 1 | 144 | 107 | 37 | 15 | 1395 | yes |
+| 2 | 111 | 83 | 28 | 15 | 1395 | yes |
+| 3 | 125 | 92 | 33 | 15 | 1395 | yes |
+| 4 | 131 | 95 | 36 | 15 | 1395 | yes |
+| 5 | 123 | 93 | 30 | 15 | 1395 | yes |
+| 6 | 110 | 89 | 21 | 58 | 3776 | yes |
+| 7 | 149 | 115 | 34 | 58 | 3776 | yes |
+| 8 | 141 | 113 | 28 | 58 | 3776 | yes |
+| 9 | 157 | 128 | 29 | 58 | 3776 | yes |
+| 10 | 127 | 102 | 25 | 58 | 3776 | yes |
+| 11 | 151 | 127 | 24 | 58 | 3776 | yes |
+| 12 | 169 | 133 | 36 | 58 | 3776 | yes |
+| 13 | 154 | 131 | 23 | 58 | 3776 | yes |
+| 14 | 220 | 191 | 29 | 58 | 3776 | yes |
+| 15 | 184 | 149 | 35 | 58 | 3776 | yes |
+| 16 | 253 | 211 | 42 | 107 | 8026 | yes |
+| 17 | 190 | 168 | 22 | 107 | 8026 | yes |
+| 18 | 200 | 171 | 29 | 107 | 8026 | yes |
+| 19 | 301 | 267 | 34 | 107 | 8026 | yes |
+| 20 | 169 | 143 | 26 | 107 | 8026 | yes |
+| 21 | 173 | 156 | 17 | 107 | 8026 | yes |
+| 22 | 163 | 137 | 26 | 107 | 8026 | yes |
+| 23 | 319 | 283 | 36 | 107 | 8026 | yes |
+| 24 | 173 | 156 | 17 | 107 | 8026 | yes |
+| 25 | 232 | 204 | 28 | 107 | 8026 | yes |
+| 26 | 183 | 155 | 28 | 107 | 8026 | yes |
+| 27 | 312 | 265 | 47 | 107 | 8026 | yes |
+| 28 | 137 | 115 | 22 | 107 | 8026 | yes |
+| 29 | 317 | 280 | 37 | 107 | 8026 | yes |
+| 30 | 313 | 249 | 64 | 0 | 747 | yes |
+
+| distractor bucket | generated | enabled | disabled | out-of-bucket fallback items |
+|---|---|---|---|---|
+| `juz01_05` | 634 | 470 | 164 | 0 |
+| `juz06_15` | 1562 | 1278 | 284 | 0 |
+| `juz16_29` | 3122 | 2711 | 411 | 0 |
+| `juz30` | 313 | 249 | 64 | 0 |
 
 | gate rule | items disabled |
 |---|---|
-| `distractor_count` | 23 |
+| `distractor_count` | 0 |
 | `length_words` | 0 |
-| `length_chars` | 362 |
-| `similarity` | 1471 |
+| `length_chars` | 15 |
+| `similarity` | 909 |
 | `pause_mark` | 2 |
 | `split_position` | 0 |
 | `single_answer` | 0 |
 
-index       2316 bytes (ceiling 4096)
-  juz30         149897 b  gzip    20476 b  enabled 230
-  juz01_05      623052 b  gzip   102894 b  enabled 407
-  juz06_15     1366041 b  gzip   215523 b  enabled 1052
-  juz16_29     2171940 b  gzip   322682 b  enabled 2234
-  all          4307828 b  gzip   656771 b  enabled 3923
+| distractor shape (enabled items) | measured | required |
+|---|---|---|
+| distractor slots | 14124 | — |
+| slots ending at their source ayah's last word | 14124 | 14124 |
+| slots with exactly the answer's word count | 14124 | 14124 |
+| slots that are their source verse's opening words | 0 | 0 |
+| items where the answer is the only option ending at an ayah end | 0 / 4708 | 0 |
 
+index       6279 bytes (ceiling 8192)
+  juz01         128605 b  gzip    20253 b  enabled  107  locked
+  juz02         121684 b  gzip    20056 b  enabled   83  locked
+  juz03         126805 b  gzip    20682 b  enabled   92  locked
+  juz04         126083 b  gzip    20914 b  enabled   95  locked
+  juz05         124033 b  gzip    20599 b  enabled   93  locked
+  juz06         118906 b  gzip    21819 b  enabled   89  locked
+  juz07         138929 b  gzip    24546 b  enabled  115  locked
+  juz08         129204 b  gzip    23326 b  enabled  113  locked
+  juz09         133535 b  gzip    23307 b  enabled  128  locked
+  juz10         120075 b  gzip    21020 b  enabled  102  locked
+  juz11         134141 b  gzip    23112 b  enabled  127  locked
+  juz12         140397 b  gzip    24592 b  enabled  133  locked
+  juz13         134050 b  gzip    23786 b  enabled  131  locked
+  juz14         150797 b  gzip    23890 b  enabled  191  locked
+  juz15         146659 b  gzip    25633 b  enabled  149  locked
+  juz16         164282 b  gzip    27922 b  enabled  211  locked
+  juz17         139532 b  gzip    24577 b  enabled  168  locked
+  juz18         149322 b  gzip    25886 b  enabled  171  locked
+  juz19         173519 b  gzip    27676 b  enabled  267  locked
+  juz20         136392 b  gzip    24325 b  enabled  143  locked
+  juz21         138707 b  gzip    24686 b  enabled  156  locked
+  juz22         136126 b  gzip    24274 b  enabled  137  locked
+  juz23         178844 b  gzip    28507 b  enabled  283  locked
+  juz24         136253 b  gzip    23962 b  enabled  156  locked
+  juz25         157198 b  gzip    26537 b  enabled  204  locked
+  juz26         142428 b  gzip    24885 b  enabled  155  locked
+  juz27         170055 b  gzip    26222 b  enabled  265  locked
+  juz28         132238 b  gzip    23760 b  enabled  115  locked
+  juz29         173005 b  gzip    27697 b  enabled  280  locked
+  juz30         145384 b  gzip    16975 b  enabled  249  open
 audit       100 items -> audit/audit-100.md
-verified    5631 items across 5 shards — byte-exact, provenance, gates
+verified    5631 items across 30 shards — byte-exact, provenance, gates
+shape       14124/14124 distractors end at their ayah's last word, 14124/14124 carry the answer's word count, 0 are openings
+leak        the answer is the only option ending at an ayah end in 0 of 4708 items
+fallback    out-of-scope distractor sources: none
